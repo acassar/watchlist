@@ -78,6 +78,11 @@ async function invite() {
     created.value = await groupsApi.createInvitation(props.groupId);
     invitations.value = [created.value, ...invitations.value];
     inviteOpen.value = true;
+    // Liste perso : la première invitation en fait un groupe comme les autres.
+    if (group.value?.personal) {
+      group.value = { ...group.value, personal: false };
+      groups.upsert(group.value);
+    }
   } catch (e) {
     actionError.value = apiErrorMessage(e);
   } finally {
@@ -315,7 +320,23 @@ function initial(name: string) {
         <p class="text-body-medium text-medium-emphasis mb-4">
           {{ $t('groups.invitations.body') }}
         </p>
+        <!-- Invité : inviter dans sa liste perso demande un compte. -->
+        <template v-if="auth.isGuest && group.personal">
+          <p class="text-body-medium mb-3" data-test="invite-guest">
+            {{ $t('guest.inviteHint') }}
+          </p>
+          <v-btn
+            :to="{ name: 'claim' }"
+            color="primary"
+            size="large"
+            rounded="pill"
+            block
+          >
+            {{ $t('guest.createAccount') }}
+          </v-btn>
+        </template>
         <v-btn
+          v-else
           color="primary"
           size="large"
           rounded="pill"

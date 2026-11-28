@@ -2,10 +2,12 @@
 import { groupNameSchema } from '@watchlist/shared';
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { useAuthStore } from '@/features/auth/store';
 import { apiErrorMessage, zodRule } from '@/features/auth/validation';
 import PageHeader from '../components/PageHeader.vue';
 import { useGroupsStore } from '../store';
 
+const auth = useAuthStore();
 const groups = useGroupsStore();
 const router = useRouter();
 const name = ref('');
@@ -35,7 +37,29 @@ async function submit(event: Promise<{ valid: boolean }>) {
 <template>
   <v-container class="page pa-4">
     <PageHeader :title="$t('groups.create.title')" />
-    <template v-if="groups.atGroupLimit">
+    <!-- Invité : créer un groupe demande un compte (ses données le suivent). -->
+    <template v-if="auth.isGuest">
+      <p
+        class="text-body-medium text-medium-emphasis mb-6"
+        data-test="create-guest"
+      >
+        {{ $t('groups.join.createBody') }}
+      </p>
+      <v-btn
+        :to="{ name: 'claim' }"
+        color="primary"
+        size="large"
+        rounded="pill"
+        block
+        class="mb-3"
+      >
+        {{ $t('guest.createAccount') }}
+      </v-btn>
+      <v-btn variant="text" rounded="pill" block :to="{ name: 'join' }">
+        {{ $t('groups.join.title') }}
+      </v-btn>
+    </template>
+    <template v-else-if="groups.atGroupLimit">
       <v-alert
         variant="tonal"
         class="mb-6"

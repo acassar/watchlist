@@ -10,9 +10,11 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { SkipThrottle, ThrottlerGuard } from '@nestjs/throttler';
+import { SkipThrottle, Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import {
   AuthErrorCode,
+  createGuestRequestSchema,
+  type CreateGuestRequest,
   emailOnlyRequestSchema,
   loginRequestSchema,
   registerRequestSchema,
@@ -60,6 +62,30 @@ export class AuthController {
     @Body(new ZodValidationPipe(registerRequestSchema)) body: RegisterRequest,
   ): Promise<void> {
     await this.auth.register(body);
+  }
+
+  /**
+   * Compte invité en un clic. Limité par IP sur l'heure en plus de la
+   * minute : chaque appel crée un compte et une liste.
+   */
+  @Post('guest')
+  @Throttle({
+    default: {
+      limit: () => guestRateLimit(),
+      ttl: 3_600_000,
+    },
+  })
+  @HttpCode(HttpStatus.OK)
+  async createGuest(
+    @Body(new ZodValidationPipe(createGuestRequestSchema))
+    body: CreateGuestRequest,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthResponse> {
+    return this.respond(
+      res,
+      await this.auth.createGuest(body, req.get('user-agent')),
+    );
   }
 
   @Post('verify-email')
@@ -171,4 +197,10 @@ export class AuthController {
     setRefreshCookie(res, session.refreshToken, this.secureCookie);
     return { accessToken: session.accessToken, user: session.user };
   }
+}
+
+/** Comptes invités créés par IP et par heure (GUEST_RATE_LIMIT, 20 par défaut). */
+function guestRateLimit(): number {
+  const value = Number(process.env.GUEST_RATE_LIMIT);
+  return Number.isInteger(value) && value > 0 ? value : 20;
 }

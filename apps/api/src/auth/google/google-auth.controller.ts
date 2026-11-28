@@ -81,23 +81,29 @@ export class GoogleAuthController {
       return this.fail(res, req.googleError ?? GoogleErrorCode.FAILED);
     }
 
+    const guestId = req.authInfo?.state?.guestId;
     try {
-      const session = await this.google.login(
-        req.user,
-        req.get('user-agent'),
-        req.authInfo?.state?.locale,
-      );
+      const session = guestId
+        ? await this.google.claimGuest(req.user, guestId, req.get('user-agent'))
+        : await this.google.login(
+            req.user,
+            req.get('user-agent'),
+            req.authInfo?.state?.locale,
+          );
       setRefreshCookie(res, session.refreshToken, this.secureCookie);
       res.redirect(
         `${this.appUrl}${safeRedirectPath(req.authInfo?.state?.next)}`,
       );
     } catch (error) {
-      if (error instanceof GoogleLoginError) return this.fail(res, error.code);
+      if (error instanceof GoogleLoginError) {
+        return this.fail(res, error.code, guestId ? '/save' : '/login');
+      }
       throw error;
     }
   }
 
-  private fail(res: Response, code: GoogleErrorCode) {
-    res.redirect(`${this.appUrl}/login?error=${encodeURIComponent(code)}`);
+  /** Échec : écran de connexion, ou de création de compte pour un invité. */
+  private fail(res: Response, code: GoogleErrorCode, path = '/login') {
+    res.redirect(`${this.appUrl}${path}?error=${encodeURIComponent(code)}`);
   }
 }

@@ -24,7 +24,11 @@ import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { groupNotFound, type Membership } from './group-member.guard.js';
 import { countActiveTitles } from '../titles/active-titles.js';
-import { assertGroupRoom, lockGroup } from './groups.service.js';
+import {
+  assertFullAccount,
+  assertGroupRoom,
+  lockGroup,
+} from './groups.service.js';
 import { generateInvitationCode } from './invitation-code.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -114,6 +118,21 @@ export class InvitationsService {
             where: { groupId_userId: { groupId, userId } },
           });
           if (!member) throw groupNotFound();
+
+          // Liste perso : seul un vrai compte peut y inviter, et elle devient
+          // alors un groupe comme les autres (elle compte dans la limite).
+          const group = await tx.group.findUniqueOrThrow({
+            where: { id: groupId },
+            select: { personal: true },
+          });
+          if (group.personal) {
+            await assertFullAccount(tx, userId);
+            await assertGroupRoom(tx, userId);
+            await tx.group.update({
+              where: { id: groupId },
+              data: { personal: false },
+            });
+          }
 
           const now = new Date();
           const active = await tx.invitation.findMany({
@@ -239,6 +258,7 @@ export class InvitationsService {
           role: existing.role,
           memberCount: members.length,
           activeTitleCount: await countActiveTitles(tx, group.id),
+          personal: group.personal,
         };
       }
       if (members.length >= GROUP_MAX_MEMBERS) {
@@ -262,6 +282,7 @@ export class InvitationsService {
         role: GroupRole.MEMBER,
         memberCount: members.length + 1,
         activeTitleCount: await countActiveTitles(tx, group.id),
+        personal: group.personal,
       };
     });
   }

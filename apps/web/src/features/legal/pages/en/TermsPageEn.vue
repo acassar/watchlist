@@ -14,7 +14,8 @@ const GOOGLE_PRIVACY = 'https://policies.google.com/privacy';
       These terms govern the use of Canapact, published by
       <LegalValue :value="publisher.name" /> (see the
       <router-link :to="{ name: 'legal-notice' }">legal notice</router-link>).
-      Creating an account, including with Google, means you accept these terms.
+      Creating an account, including with Google or as a guest, means you accept
+      these terms.
     </p>
 
     <h2>1. The service</h2>
@@ -46,6 +47,12 @@ const GOOGLE_PRIVACY = 'https://policies.google.com/privacy';
         You provide a valid email address that is yours, and you keep your
         password to yourself. You are responsible for what is done from your
         account.
+      </li>
+      <li>
+        As a guest, your account has no email address or password: it only lives
+        on the device where you opened it. It can join a group, not create one.
+        With no visit for 30 days, it is deleted. You can turn it into a full
+        account at any time without losing your data.
       </li>
       <li>
         You can delete your account at any time from the settings. What then

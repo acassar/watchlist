@@ -3,6 +3,7 @@ import { mdiHistory } from '@mdi/js';
 import type { GroupTitle, WatchStatus } from '@watchlist/shared';
 import { computed, watch } from 'vue';
 import { useGroupsStore } from '@/features/groups/store';
+import GuestBanner from '@/features/guest/components/GuestBanner.vue';
 import ActiveTitlesCounter from '@/features/titles/components/ActiveTitlesCounter.vue';
 import NoticeSnackbar from '@/features/titles/components/NoticeSnackbar.vue';
 import StatusSheet from '@/features/titles/components/StatusSheet.vue';
@@ -92,6 +93,7 @@ function decide(title: GroupTitle, status: WatchStatus) {
     </div>
 
     <template v-else>
+      <GuestBanner />
       <div class="d-flex align-center ga-2 mb-1">
         <h1 class="font-display text-headline-small flex-grow-1">
           {{ $t(`views.${view}`) }}

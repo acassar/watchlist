@@ -2,6 +2,7 @@
 import { mdiEmailFastOutline } from '@mdi/js';
 import { AuthErrorCode } from '@watchlist/shared';
 import { ref } from 'vue';
+import { useRoute } from 'vue-router';
 import { ApiRequestError } from '@/api/http';
 import { authApi } from '../api';
 import AuthLayout from '../components/AuthLayout.vue';
@@ -11,6 +12,11 @@ import { apiErrorMessage } from '../validation';
 const email = ref<string | null>(
   typeof history.state?.email === 'string' ? history.state.email : null,
 );
+/**
+ * Compte invité qui crée son compte : pas de renvoi ici (il faudrait retaper
+ * le mot de passe), on revient à sa liste et on peut refaire la demande.
+ */
+const claim = useRoute().query.claim === '1';
 const resent = ref(false);
 const loading = ref(false);
 const error = ref<string | null>(null);
@@ -46,7 +52,10 @@ async function resend() {
     <p class="mb-3">
       {{ $t('auth.checkEmail.body', { email: email ?? '…' }) }}
     </p>
-    <p class="text-medium-emphasis text-body-medium mb-4">
+    <p v-if="claim" class="text-medium-emphasis text-body-medium mb-4">
+      {{ $t('auth.checkEmail.claimSpam') }}
+    </p>
+    <p v-else class="text-medium-emphasis text-body-medium mb-4">
       {{ $t('auth.checkEmail.spam') }}
     </p>
     <v-alert
@@ -64,7 +73,17 @@ async function resend() {
       :text="$t('auth.checkEmail.resent')"
     />
     <v-btn
-      v-if="email"
+      v-if="claim"
+      to="/"
+      color="primary"
+      rounded="pill"
+      block
+      data-test="claim-back"
+    >
+      {{ $t('auth.checkEmail.claimBack') }}
+    </v-btn>
+    <v-btn
+      v-else-if="email"
       variant="tonal"
       rounded="pill"
       block
@@ -76,7 +95,11 @@ async function resend() {
     </v-btn>
 
     <template #footer>
-      <router-link :to="{ name: 'login' }" class="text-body-medium">
+      <router-link
+        v-if="!claim"
+        :to="{ name: 'login' }"
+        class="text-body-medium"
+      >
         {{ $t('auth.checkEmail.back') }}
       </router-link>
     </template>

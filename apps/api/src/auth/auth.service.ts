@@ -1,6 +1,8 @@
 import {
   ConflictException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   ServiceUnavailableException,
   UnauthorizedException,
@@ -9,8 +11,13 @@ import { JwtService } from '@nestjs/jwt';
 import {
   AuthErrorCode,
   DEFAULT_LOCALE,
+  GroupRole,
+  GUEST_DEFAULTS,
+  GuestErrorCode,
   toLocale,
   type AuthUser,
+  type ClaimGuestRequest,
+  type CreateGuestRequest,
   type LoginRequest,
   type RegisterRequest,
   type ResetPasswordRequest,
@@ -39,12 +46,16 @@ export function toAuthUser(user: User): AuthUser {
   return {
     id: user.id,
     email: user.email,
+    guest: isGuest(user),
     displayName: user.displayName,
     emailVerified: user.emailVerifiedAt !== null,
     hasPassword: user.passwordHash !== null,
     locale: toLocale(user.locale),
   };
 }
+
+/** Compte invité : pas (encore) d'adresse email. */
+export const isGuest = (user: Pick<User, 'email'>) => user.email === null;
 
 function invalidToken() {
   return new UnauthorizedException({
@@ -135,8 +146,103 @@ export class AuthService {
     await this.sendVerification(user);
   }
 
-  /** Clic sur le lien de vérification : active le compte et ouvre une session. */
+  /**
+   * Compte invité, créé en un clic : pas d'adresse, une liste perso pour
+   * ajouter des vidéos tout de suite, et une session comme après une
+   * connexion. Il pourra devenir un vrai compte (claimGuest, ou Google).
+   */
+  async createGuest(
+    dto: CreateGuestRequest,
+    userAgent?: string,
+  ): Promise<Session> {
+    const locale = dto.locale ?? DEFAULT_LOCALE;
+    const defaults = GUEST_DEFAULTS[locale];
+    const user = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          email: null,
+          displayName: dto.displayName ?? defaults.displayName,
+          locale,
+        },
+      });
+      await tx.group.create({
+        data: {
+          name: defaults.listName,
+          personal: true,
+          members: { create: { userId: created.id, role: GroupRole.OWNER } },
+        },
+      });
+      return created;
+    });
+    return this.openSession(user, userAgent);
+  }
+
+  /**
+   * Un invité crée son compte avec une adresse et un mot de passe. Rien ne
+   * change sur le compte avant le clic sur le lien envoyé à cette adresse
+   * (voir verifyEmail) : sinon on pourrait prendre l'adresse de quelqu'un
+   * d'autre. Seul le prénom est appliqué tout de suite.
+   *
+   * Adresse déjà prise par un compte actif : refus à l'écran. Les deux
+   * comptes ne sont pas fusionnés.
+   */
+  async claimGuest(userId: string, dto: ClaimGuestRequest): Promise<void> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new UnauthorizedException({
+        code: AuthErrorCode.UNAUTHENTICATED,
+        message: 'Compte introuvable',
+      });
+    }
+    if (!isGuest(user)) {
+      throw new ConflictException({
+        code: GuestErrorCode.NOT_A_GUEST,
+        message: 'Ce compte a déjà une adresse',
+      });
+    }
+    const holder = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+    });
+    if (holder && holdsEmail(holder)) {
+      throw new ConflictException({
+        code: AuthErrorCode.EMAIL_ALREADY_REGISTERED,
+        message: 'Cette adresse a déjà un compte',
+      });
+    }
+    await this.assertMailAvailable();
+    const passwordHash = await this.passwords.hash(dto.password);
+    const named = await this.prisma.user.update({
+      where: { id: user.id },
+      data: { displayName: dto.displayName },
+    });
+    const token = await this.emailTokens.create(
+      user.id,
+      'VERIFY_EMAIL',
+      VERIFY_EMAIL_TTL_MS,
+      passwordHash,
+      { email: dto.email },
+    );
+    if (!token) {
+      throw new HttpException(
+        {
+          code: AuthErrorCode.TOO_MANY_REQUESTS,
+          message: 'Un lien vient de partir, patientez une minute',
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    await this.mail.sendVerifyEmail({ ...named, email: dto.email }, token);
+  }
+
+  /**
+   * Clic sur le lien de vérification : active le compte et ouvre une session.
+   * Lien qui porte une adresse : un invité qui crée son compte (claimGuest).
+   */
   async verifyEmail(rawToken: string, userAgent?: string): Promise<Session> {
+    const pending = await this.emailTokens.find(rawToken, 'VERIFY_EMAIL');
+    if (pending?.email) {
+      return this.confirmGuestClaim(pending.id, pending.userId, userAgent);
+    }
     const token = await this.emailTokens.consume(rawToken, 'VERIFY_EMAIL');
     if (!token) throw invalidToken();
 
@@ -261,6 +367,62 @@ export class AuthService {
   }
 
   /**
+   * L'invité a ouvert le lien reçu à sa nouvelle adresse : elle devient celle
+   * du compte, avec le mot de passe choisi. Ses groupes, titres et avis
+   * restent tels quels. Un compte jamais confirmé qui occupait l'adresse est
+   * supprimé (le clic prouve l'accès à la boîte) ; un compte actif, non.
+   */
+  private async confirmGuestClaim(
+    tokenId: string,
+    userId: string,
+    userAgent?: string,
+  ): Promise<Session> {
+    const user = await this.prisma
+      .$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'user-email:' + userId}))`;
+        const now = new Date();
+        const { count } = await tx.emailToken.updateMany({
+          where: { id: tokenId, usedAt: null, expiresAt: { gt: now } },
+          data: { usedAt: now },
+        });
+        if (count === 0) throw invalidToken();
+        const token = await tx.emailToken.findUniqueOrThrow({
+          where: { id: tokenId },
+        });
+        await tx.emailToken.updateMany({
+          where: { userId, type: 'VERIFY_EMAIL', usedAt: null },
+          data: { usedAt: now },
+        });
+        const guest = await tx.user.findUnique({ where: { id: userId } });
+        // Déjà devenu un vrai compte (autre lien, Google) : ce lien ne sert plus.
+        if (!guest || !isGuest(guest) || !token.email) throw invalidToken();
+
+        const holder = await tx.user.findUnique({
+          where: { email: token.email },
+        });
+        if (holder) {
+          if (holdsEmail(holder)) throw emailTaken();
+          await tx.user.delete({ where: { id: holder.id } });
+        }
+        return tx.user.update({
+          where: { id: userId },
+          data: {
+            email: token.email,
+            passwordHash: token.passwordHash,
+            emailVerifiedAt: now,
+            inactivityWarnedAt: null,
+          },
+        });
+      })
+      .catch((error: unknown) => {
+        // Inscription ou autre compte vers la même adresse au même instant.
+        if (isUniqueViolation(error)) throw emailTaken();
+        throw error;
+      });
+    return this.openSession(user, userAgent);
+  }
+
+  /**
    * Refuse les demandes qui envoient un email quand le quota du jour est
    * épuisé, pour que la personne le sache au lieu d'attendre un email qui
    * ne viendra pas. Vérifié avant de regarder le compte : même réponse pour
@@ -305,6 +467,20 @@ export class AuthService {
       auth_time: Math.floor(authTime.getTime() / 1000),
     });
   }
+}
+
+/**
+ * Compte qui « tient » son adresse : vérifié, ou créé par Google. Un compte
+ * jamais confirmé ne la tient pas (voir CredentialsService).
+ */
+export const holdsEmail = (user: Pick<User, 'emailVerifiedAt' | 'googleId'>) =>
+  user.emailVerifiedAt !== null || user.googleId !== null;
+
+function emailTaken() {
+  return new ConflictException({
+    code: AuthErrorCode.EMAIL_ALREADY_REGISTERED,
+    message: 'Cette adresse a déjà un compte',
+  });
 }
 
 export function isUniqueViolation(error: unknown): boolean {

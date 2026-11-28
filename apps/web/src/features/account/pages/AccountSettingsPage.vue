@@ -13,6 +13,7 @@ import {
 import {
   AccountErrorCode,
   AuthErrorCode,
+  GUEST_INACTIVE_DAYS,
   deleteAccountRequestSchema,
   emailSchema,
 } from '@watchlist/shared';
@@ -80,8 +81,12 @@ const emailMatches = computed(() => {
   const parsed = emailSchema.safeParse(confirmEmail.value);
   return parsed.success && parsed.data === auth.user?.email;
 });
+/** Compte invité : ni adresse ni mot de passe, la confirmation suffit. */
+const isGuest = computed(() => auth.isGuest);
 const canDelete = computed(
-  () => emailMatches.value && (!hasPassword.value || password.value.length > 0),
+  () =>
+    isGuest.value ||
+    (emailMatches.value && (!hasPassword.value || password.value.length > 0)),
 );
 
 watch(deleteOpen, (open) => {
@@ -95,20 +100,27 @@ watch(deleteOpen, (open) => {
 async function deleteAccount() {
   const user = auth.user;
   if (!user || !canDelete.value) return;
+  const wasGuest = isGuest.value;
   deleting.value = true;
   deleteError.value = null;
   reauthRequired.value = false;
   try {
     await accountApi.delete(
-      deleteAccountRequestSchema.parse({
-        confirmEmail: confirmEmail.value,
-        password: hasPassword.value ? password.value : undefined,
-      }),
+      wasGuest
+        ? {}
+        : deleteAccountRequestSchema.parse({
+            confirmEmail: confirmEmail.value,
+            password: hasPassword.value ? password.value : undefined,
+          }),
     );
     // Le serveur a effacé le cookie de session : on oublie aussi tout côté appareil.
     forgetUser(user.id);
     auth.clearSession();
-    await router.replace({ name: 'login', query: { deleted: '1' } });
+    await router.replace(
+      wasGuest
+        ? { name: 'welcome' }
+        : { name: 'login', query: { deleted: '1' } },
+    );
   } catch (e) {
     if (
       e instanceof ApiRequestError &&
@@ -138,7 +150,7 @@ async function deleteAccount() {
     <v-list v-if="auth.user" bg-color="transparent" class="mb-4">
       <v-list-item
         :title="auth.user.displayName"
-        :subtitle="auth.user.email"
+        :subtitle="auth.user.email ?? $t('guest.label')"
         data-test="settings-user"
       />
       <template v-if="hasPassword">
@@ -158,6 +170,28 @@ async function deleteAccount() {
         />
       </template>
     </v-list>
+    <!-- Invité : le seul « réglage » du compte, c'est d'en faire un vrai. -->
+    <v-alert
+      v-if="isGuest"
+      variant="tonal"
+      color="primary"
+      class="mb-6"
+      data-test="settings-guest"
+      :title="$t('guest.settings.title')"
+    >
+      <p class="mb-3">
+        {{ $t('guest.settings.body', { days: GUEST_INACTIVE_DAYS }) }}
+      </p>
+      <v-btn
+        :to="{ name: 'claim' }"
+        color="primary"
+        variant="flat"
+        rounded="pill"
+        class="text-none"
+      >
+        {{ $t('guest.createAccount') }}
+      </v-btn>
+    </v-alert>
     <v-alert
       v-if="emailSentTo"
       type="info"
@@ -286,7 +320,10 @@ async function deleteAccount() {
         <v-form @submit.prevent="deleteAccount">
           <v-card-text>
             <p class="mb-2">{{ $t('settings.delete.intro') }}</p>
-            <ul class="delete-points mb-3">
+            <p v-if="isGuest" class="mb-3" data-test="delete-guest">
+              {{ $t('guest.delete') }}
+            </p>
+            <ul v-else class="delete-points mb-3">
               <li>{{ $t('settings.delete.point1') }}</li>
               <li>{{ $t('settings.delete.point2') }}</li>
               <li>{{ $t('settings.delete.point3') }}</li>
@@ -296,6 +333,7 @@ async function deleteAccount() {
               {{ $t('settings.delete.exportFirst') }}
             </p>
             <v-text-field
+              v-if="!isGuest"
               v-model="confirmEmail"
               :label="
                 $t('settings.delete.confirmEmail', {

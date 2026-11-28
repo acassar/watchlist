@@ -3,6 +3,7 @@ import {
   DEFAULT_LOCALE,
   DISPLAY_NAME_MAX_LENGTH,
   GoogleErrorCode,
+  GUEST_DEFAULTS,
   type Locale,
 } from '@watchlist/shared';
 import type { User } from '../../generated/prisma/client.js';
@@ -10,6 +11,8 @@ import { MailService } from '../../mail/mail.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
   AuthService,
+  holdsEmail,
+  isGuest,
   isUniqueViolation,
   type Session,
 } from '../auth.service.js';
@@ -60,6 +63,75 @@ export class GoogleAuthService {
     locale?: Locale,
   ): Promise<Session> {
     const user = await this.findOrLinkUser(profile, locale ?? DEFAULT_LOCALE);
+    return this.auth.openSession(user, userAgent);
+  }
+
+  /** Compte invité de cette session, ou null (vrai compte, session morte). */
+  async guestOf(refreshToken: string): Promise<string | null> {
+    const userId = await this.refreshTokens.userIdOf(refreshToken);
+    if (!userId) return null;
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { email: true },
+    });
+    return user && isGuest(user) ? userId : null;
+  }
+
+  /**
+   * Un invité crée son compte avec Google : son compte reçoit l'adresse et la
+   * liaison Google, ses groupes, titres et avis restent. Ce compte Google (ou
+   * son adresse) a déjà un compte Canapact : refus, pas de fusion. Un compte
+   * jamais confirmé sur l'adresse est supprimé (Google prouve l'adresse).
+   */
+  async claimGuest(
+    profile: GoogleProfile,
+    guestId: string,
+    userAgent?: string,
+  ): Promise<Session> {
+    if (!profile.email || !profile.emailVerified) {
+      throw new GoogleLoginError(GoogleErrorCode.EMAIL_NOT_VERIFIED);
+    }
+    const email = profile.email;
+    const user = await this.prisma
+      .$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'user-email:' + guestId}))`;
+        const guest = await tx.user.findUnique({ where: { id: guestId } });
+        // Supprimé, ou devenu un vrai compte entre-temps (autre onglet).
+        if (!guest || !isGuest(guest)) {
+          throw new GoogleLoginError(GoogleErrorCode.FAILED);
+        }
+        if (await tx.user.findUnique({ where: { googleId: profile.sub } })) {
+          throw new GoogleLoginError(GoogleErrorCode.GUEST_CONFLICT);
+        }
+        const holder = await tx.user.findUnique({ where: { email } });
+        if (holder) {
+          if (holdsEmail(holder)) {
+            throw new GoogleLoginError(GoogleErrorCode.GUEST_CONFLICT);
+          }
+          await tx.user.delete({ where: { id: holder.id } });
+        }
+        const defaultName = Object.values(GUEST_DEFAULTS).some(
+          (d) => d.displayName === guest.displayName,
+        );
+        return tx.user.update({
+          where: { id: guestId },
+          data: {
+            email,
+            googleId: profile.sub,
+            emailVerifiedAt: new Date(),
+            // Prénom choisi en invité gardé ; « Invité » remplacé par Google.
+            ...(defaultName
+              ? { displayName: displayNameFrom(profile, email) }
+              : {}),
+          },
+        });
+      })
+      .catch((error: unknown) => {
+        if (isUniqueViolation(error)) {
+          throw new GoogleLoginError(GoogleErrorCode.GUEST_CONFLICT);
+        }
+        throw error;
+      });
     return this.auth.openSession(user, userAgent);
   }
 

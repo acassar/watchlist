@@ -57,6 +57,21 @@ const CNIL_COMPLAINT = 'https://www.cnil.fr/fr/plaintes';
             </td>
           </tr>
           <tr>
+            <td>
+              Guest account (“Continue as a guest”): first name shown (“Guest”
+              if you don't give one), language, date of your last visit. No
+              email address and no password.
+            </td>
+            <td>Use Canapact right away, without creating an account</td>
+            <td>
+              Until the account is deleted. A guest account with no visit for 30
+              days is deleted along with its personal list, just as if you did
+              it from the settings, without notice: we have no address to write
+              to. If it becomes a full account (email or Google), the durations
+              above apply.
+            </td>
+          </tr>
+          <tr>
             <td>Your Google account ID, if you use it to sign in</td>
             <td>Recognise you when you sign in with Google</td>
             <td>Until the account is deleted</td>
@@ -271,8 +286,9 @@ const CNIL_COMPLAINT = 'https://www.cnil.fr/fr/plaintes';
       <li>
         in the browser’s storage: the last group opened, the last group you
         added a title to, an invitation (7 days) or a shared link (24 hours)
-        waiting for you to sign in, whether you have seen the tutorial, and the
-        chosen language;
+        waiting for you to sign in, whether you have seen the tutorial, the
+        chosen language and, as a guest, the “create your account” reminder you
+        put off (3 days);
       </li>
       <li>the installed app’s cache (interface only, no personal data).</li>
     </ul>

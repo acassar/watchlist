@@ -14,7 +14,9 @@ import { ConfigService } from '@nestjs/config';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import {
   deleteAccountRequestSchema,
+  updateDisplayNameRequestSchema,
   updateLocaleRequestSchema,
+  type UpdateDisplayNameRequest,
   type AccountExport,
   type AuthUser,
   type DeleteAccountRequest,
@@ -64,6 +66,21 @@ export class UsersController {
     const { count } = await this.prisma.user.updateMany({
       where: { id: current.id },
       data: { locale: body.locale },
+    });
+    if (count === 0) throw accountNotFound();
+    return this.me(current);
+  }
+
+  /** Prénom affiché aux autres membres (ex. invité qui rejoint un groupe). */
+  @Patch('display-name')
+  async updateDisplayName(
+    @CurrentUser() current: AuthenticatedUser,
+    @Body(new ZodValidationPipe(updateDisplayNameRequestSchema))
+    body: UpdateDisplayNameRequest,
+  ): Promise<AuthUser> {
+    const { count } = await this.prisma.user.updateMany({
+      where: { id: current.id },
+      data: { displayName: body.displayName },
     });
     if (count === 0) throw accountNotFound();
     return this.me(current);

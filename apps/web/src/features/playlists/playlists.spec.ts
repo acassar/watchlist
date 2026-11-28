@@ -14,6 +14,7 @@ const nousDeux = {
   role: 'OWNER',
   memberCount: 2,
   activeTitleCount: 47,
+  personal: false,
 };
 const detail = {
   ...nousDeux,

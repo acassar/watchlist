@@ -5,8 +5,12 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { EMAIL_CHANGE_WINDOW_DAYS } from '@watchlist/shared';
+import {
+  EMAIL_CHANGE_WINDOW_DAYS,
+  GUEST_INACTIVE_DAYS,
+} from '@watchlist/shared';
 import type { Env } from '../config.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { MailQuotaExceededError } from '../mail/mail-quota.service.js';
 import { MailService } from '../mail/mail.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -40,6 +44,7 @@ export interface PurgeReport {
   unverifiedAccounts: number;
   inactivityWarnings: number;
   inactiveAccounts: number;
+  guestAccounts: number;
 }
 
 function yearsBefore(date: Date, years: number): Date {
@@ -113,6 +118,8 @@ export class RetentionService
     });
     const unverifiedAccounts = await this.prisma.user.deleteMany({
       where: {
+        // Pas les comptes invités : eux n'ont jamais d'adresse à confirmer.
+        email: { not: null },
         emailVerifiedAt: null,
         googleId: null,
         createdAt: {
@@ -127,13 +134,30 @@ export class RetentionService
     // être supprimé dans la foulée.
     const inactiveAccounts = await this.purgeInactiveAccounts(now);
     const inactivityWarnings = await this.warnInactiveAccounts(now);
+    const guestAccounts = await this.purgeGuests(now);
     return {
       refreshTokens: refreshTokens.count,
       emailTokens: emailTokens.count,
       unverifiedAccounts: unverifiedAccounts.count,
       inactivityWarnings,
       inactiveAccounts,
+      guestAccounts,
     };
+  }
+
+  /**
+   * Comptes invités sans visite depuis GUEST_INACTIVE_DAYS jours. Pas
+   * d'adresse pour prévenir : l'app l'annonce dès le premier écran. Même
+   * suppression que celle demandée depuis les réglages.
+   */
+  private async purgeGuests(now: Date): Promise<number> {
+    const where = {
+      email: null,
+      lastActiveAt: {
+        lt: new Date(now.getTime() - GUEST_INACTIVE_DAYS * 86_400_000),
+      },
+    };
+    return this.eraseAll(where, 'invité inactif');
   }
 
   /**
@@ -143,11 +167,20 @@ export class RetentionService
    */
   private async purgeInactiveAccounts(now: Date): Promise<number> {
     const where = {
+      email: { not: null },
       lastActiveAt: { lt: yearsBefore(now, INACTIVE_ACCOUNT_MAX_AGE_YEARS) },
       inactivityWarnedAt: {
         lte: new Date(now.getTime() - INACTIVITY_NOTICE_MS),
       },
     };
+    return this.eraseAll(where, 'inactivité');
+  }
+
+  /** Supprime un à un les comptes de `where`, critères relus sous verrou. */
+  private async eraseAll(
+    where: Prisma.UserWhereInput,
+    reason: string,
+  ): Promise<number> {
     const candidates = await this.prisma.user.findMany({
       where,
       select: { id: true },
@@ -166,7 +199,7 @@ export class RetentionService
         if (erased) deleted++;
       } catch (error: unknown) {
         this.logger.error(
-          `Suppression pour inactivité en échec (${id}) : ${String(error)}`,
+          `Suppression (${reason}) en échec (${id}) : ${String(error)}`,
         );
       }
     }
@@ -189,6 +222,7 @@ export class RetentionService
           ),
         },
         inactivityWarnedAt: null,
+        email: { not: null },
       },
       orderBy: { lastActiveAt: 'asc' },
       take: INACTIVITY_WARNINGS_PER_RUN,

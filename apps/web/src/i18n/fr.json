@@ -62,7 +62,9 @@
       "spam": "Rien reçu ? Jetez un œil aux indésirables, ou renvoyez le lien.",
       "resend": "Renvoyer le lien",
       "resent": "C'est reparti. Un nouveau lien arrive (s'il en est parti un il y a plus d'une minute).",
-      "back": "Retour à la connexion"
+      "back": "Retour à la connexion",
+      "claimSpam": "Rien reçu ? Jetez un œil aux indésirables. Votre liste reste là en attendant, et vous pourrez refaire la demande.",
+      "claimBack": "Retour à ma liste"
     },
     "verify": {
       "title": "Confirmation de votre adresse",
@@ -98,7 +100,8 @@
         "google_cancelled": "Connexion Google annulée. Vous pouvez réessayer quand vous voulez.",
         "google_email_not_verified": "Google ne confirme pas l'adresse de ce compte. Utilisez un autre compte Google ou votre email.",
         "google_account_conflict": "Cette adresse est déjà liée à un autre compte Google. Connectez-vous avec celui-là, ou avec votre mot de passe.",
-        "google_failed": "La connexion Google n'a pas abouti. Réessayez dans un instant."
+        "google_failed": "La connexion Google n'a pas abouti. Réessayez dans un instant.",
+        "google_guest_conflict": "Ce compte Google a déjà un compte Canapact. Connectez-vous-y (votre liste d'invité ne sera pas reprise), ou créez votre compte avec une autre adresse."
       }
     }
   },
@@ -149,7 +152,9 @@
     "EMAIL_CHANGE_LIMIT": "Vous avez déjà changé d'adresse {max} fois ces {days} derniers jours. Réessayez un peu plus tard.",
     "SAME_EMAIL": "C'est déjà l'adresse de votre compte.",
     "NO_PASSWORD": "Réservé aux comptes avec un mot de passe.",
-    "EMAIL_TAKEN": "Cette adresse est maintenant utilisée par un autre compte. Écrivez-nous à contact@canapact.fr, on regarde ça avec vous."
+    "EMAIL_TAKEN": "Cette adresse est maintenant utilisée par un autre compte. Écrivez-nous à contact@canapact.fr, on regarde ça avec vous.",
+    "ACCOUNT_REQUIRED": "Créez votre compte pour ça : c'est gratuit, et votre liste vous suit.",
+    "NOT_A_GUEST": "Votre compte a déjà une adresse."
   },
   "common": {
     "back": "Retour",
@@ -197,7 +202,6 @@
     },
     "join": {
       "title": "Rejoindre un groupe",
-      "needAccount": "Vous avez reçu une invitation pour un groupe Canapact. Créez un compte ou connectez-vous : on vous ramène ici juste après.",
       "invitedBy": "{name} vous invite à rejoindre",
       "invited": "On vous invite à rejoindre",
       "alreadyMember": "Vous faites déjà partie de ce groupe.",
@@ -207,7 +211,15 @@
       "codeBody": "Saisissez le code à 8 caractères qu'on vous a donné.",
       "code": "Code d'invitation",
       "submitCode": "Continuer",
-      "back": "Retour à mes listes"
+      "back": "Retour à mes listes",
+      "guestLinkBody": "On vous invite dans un groupe Canapact. Donnez votre prénom et c'est parti, sans créer de compte.",
+      "guestCodeBody": "Saisissez votre prénom et le code à 8 caractères qu'on vous a donné. Pas besoin de compte.",
+      "yourName": "Votre prénom",
+      "yourNameHint": "C'est ce que verront les autres membres.",
+      "asGuest": "Rejoindre en invité",
+      "haveAccount": "Déjà un compte, ou envie d'en créer un ?",
+      "createTitle": "Envie de créer votre propre groupe ?",
+      "createBody": "Créer un groupe demande un compte. C'est gratuit, et votre liste vous suit."
     },
     "settings": {
       "title": "Groupe",
@@ -469,5 +481,45 @@
     "change": "Changer de playlist",
     "unlink": "Délier",
     "loadError": "Impossible de charger la playlist du groupe pour l'instant."
+  },
+  "welcome": {
+    "title": "Bienvenue sur le canapé",
+    "body": "Ajoutez des vidéos à votre liste, et dites pour chacune si on peut la regarder sans vous.",
+    "guest": "Continuer en invité",
+    "guestHint": "Sans compte, tout de suite. Votre liste reste sur cet appareil et s'efface après {days} jours sans visite.",
+    "join": "Rejoindre un groupe",
+    "legal": "En continuant, vous acceptez les {terms} et la {privacy}.",
+    "login": "Se connecter",
+    "register": "Créer un compte"
+  },
+  "claim": {
+    "title": "Créer votre compte",
+    "subtitle": "Vos listes, vos titres et vos avis restent là : rien ne se perd.",
+    "submit": "Créer mon compte",
+    "later": "Plus tard, retour à ma liste"
+  },
+  "guest": {
+    "label": "Compte invité",
+    "join": "Rejoindre un groupe",
+    "createAccount": "Créer mon compte",
+    "keepList": "Garder ma liste",
+    "loginWarning": "Vous êtes en invité. Vous connecter à un autre compte quitte votre liste d'invité, qui sera effacée après {days} jours. Pour la garder, créez plutôt votre compte.",
+    "inviteHint": "Pour inviter quelqu'un dans votre liste, créez votre compte : c'est gratuit, et votre liste vous suit.",
+    "delete": "Votre compte invité, votre liste perso et tous vos avis sont effacés tout de suite. Dans un groupe rejoint, vos titres restent, signés « ancien membre ».",
+    "banner": {
+      "title": "Votre liste ne tient qu'à cet appareil",
+      "body": "Créez votre compte pour la garder. Sans compte, elle disparaît si vous changez de téléphone, videz votre navigateur ou ne revenez pas pendant {days} jours.",
+      "later": "Plus tard",
+      "claim": "Créer mon compte"
+    },
+    "settings": {
+      "title": "Vous êtes en invité",
+      "body": "Votre compte n'a ni adresse ni mot de passe : il ne tient qu'à cet appareil, et s'efface après {days} jours sans visite. Créez votre compte pour garder vos listes et les retrouver partout."
+    },
+    "logout": {
+      "title": "Quitter votre compte invité ?",
+      "body": "Sans adresse ni mot de passe, impossible d'y revenir : votre liste sera perdue (effacée après {days} jours). Créez plutôt votre compte pour la garder.",
+      "confirm": "Me déconnecter quand même"
+    }
   }
 }

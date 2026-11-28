@@ -15,6 +15,7 @@ const nousDeux = {
   role: 'OWNER',
   memberCount: 2,
   activeTitleCount: 0,
+  personal: false,
 };
 const LIST = '/api/groups/g1/titles';
 

@@ -25,6 +25,11 @@ export const envSchema = z
     TRUST_PROXY: z.string().default('false'),
     /** Requêtes autorisées par IP et par minute sur les routes sensibles de l'auth. */
     AUTH_RATE_LIMIT: z.coerce.number().int().positive().default(10),
+    /**
+     * Comptes invités créés par IP et par heure. Lu directement par
+     * AuthController (décorateur) : déclaré ici pour la validation et la doc.
+     */
+    GUEST_RATE_LIMIT: z.coerce.number().int().positive().default(20),
     /** `console` (dev : emails affichés dans les logs), `memory` (tests), `brevo` (prod). */
     MAIL_TRANSPORT: z.enum(['console', 'memory', 'brevo']).default('console'),
     MAIL_FROM_EMAIL: z.email().default('bonjour@canapact.local'),

@@ -62,7 +62,9 @@
       "spam": "Nothing yet? Have a look in your spam folder, or resend the link.",
       "resend": "Resend the link",
       "resent": "Off it goes. A new link is on its way (if the last one left more than a minute ago).",
-      "back": "Back to sign in"
+      "back": "Back to sign in",
+      "claimSpam": "Nothing yet? Check your spam folder. Your list stays put in the meantime, and you can ask again.",
+      "claimBack": "Back to my list"
     },
     "verify": {
       "title": "Confirming your address",
@@ -98,7 +100,8 @@
         "google_cancelled": "Google sign-in cancelled. Try again whenever you like.",
         "google_email_not_verified": "Google doesn't confirm this account's address. Use another Google account or your email.",
         "google_account_conflict": "This address is already linked to another Google account. Sign in with that one, or with your password.",
-        "google_failed": "Google sign-in didn't go through. Try again in a moment."
+        "google_failed": "Google sign-in didn't go through. Try again in a moment.",
+        "google_guest_conflict": "This Google account already has a Canapact account. Sign in to it (your guest list won't come along), or create your account with another address."
       }
     }
   },
@@ -149,7 +152,9 @@
     "EMAIL_CHANGE_LIMIT": "You've already changed your address {max} times in the last {days} days. Try again a bit later.",
     "SAME_EMAIL": "That's already your account's address.",
     "NO_PASSWORD": "Only for accounts with a password.",
-    "EMAIL_TAKEN": "This address is now used by another account. Write to us at contact@canapact.fr and we'll sort it out with you."
+    "EMAIL_TAKEN": "This address is now used by another account. Write to us at contact@canapact.fr and we'll sort it out with you.",
+    "ACCOUNT_REQUIRED": "Create your account for that: it's free, and your list comes with you.",
+    "NOT_A_GUEST": "Your account already has an email address."
   },
   "common": {
     "back": "Back",
@@ -197,7 +202,6 @@
     },
     "join": {
       "title": "Join a group",
-      "needAccount": "You've been invited to a Canapact group. Create an account or sign in: we'll bring you right back here.",
       "invitedBy": "{name} invites you to join",
       "invited": "You're invited to join",
       "alreadyMember": "You're already in this group.",
@@ -207,7 +211,15 @@
       "codeBody": "Enter the 8-character code you were given.",
       "code": "Invitation code",
       "submitCode": "Continue",
-      "back": "Back to my lists"
+      "back": "Back to my lists",
+      "guestLinkBody": "You've been invited to a Canapact group. Tell us your first name and you're in, no account needed.",
+      "guestCodeBody": "Enter your first name and the 8-character code you were given. No account needed.",
+      "yourName": "Your first name",
+      "yourNameHint": "This is what the other members will see.",
+      "asGuest": "Join as a guest",
+      "haveAccount": "Already have an account, or want to create one?",
+      "createTitle": "Want to create your own group?",
+      "createBody": "Creating a group needs an account. It's free, and your list comes with you."
     },
     "settings": {
       "title": "Group",
@@ -469,5 +481,45 @@
     "change": "Change playlist",
     "unlink": "Unlink",
     "loadError": "Can't load the group's playlist right now."
+  },
+  "welcome": {
+    "title": "Welcome to the couch",
+    "body": "Add videos to your list, and say for each one whether the others can watch it without you.",
+    "guest": "Continue as a guest",
+    "guestHint": "No account, right away. Your list stays on this device and is erased after {days} days without a visit.",
+    "join": "Join a group",
+    "legal": "By continuing, you accept the {terms} and the {privacy}.",
+    "login": "Sign in",
+    "register": "Create an account"
+  },
+  "claim": {
+    "title": "Create your account",
+    "subtitle": "Your lists, titles and say stay right where they are: nothing gets lost.",
+    "submit": "Create my account",
+    "later": "Later, back to my list"
+  },
+  "guest": {
+    "label": "Guest account",
+    "join": "Join a group",
+    "createAccount": "Create my account",
+    "keepList": "Keep my list",
+    "loginWarning": "You're a guest. Signing in to another account leaves your guest list behind, and it will be erased after {days} days. To keep it, create your account instead.",
+    "inviteHint": "To invite someone to your list, create your account: it's free, and your list comes with you.",
+    "delete": "Your guest account, your personal list and all your say are erased right away. In a group you joined, your titles stay, signed “former member”.",
+    "banner": {
+      "title": "Your list only lives on this device",
+      "body": "Create your account to keep it. Without one, it's gone if you switch phones, clear your browser or stay away for {days} days.",
+      "later": "Later",
+      "claim": "Create my account"
+    },
+    "settings": {
+      "title": "You're a guest",
+      "body": "Your account has no email or password: it only lives on this device, and is erased after {days} days without a visit. Create your account to keep your lists and find them anywhere."
+    },
+    "logout": {
+      "title": "Leave your guest account?",
+      "body": "With no email or password, there's no way back: your list will be lost (erased after {days} days). Create your account instead to keep it.",
+      "confirm": "Sign out anyway"
+    }
   }
 }

@@ -3,9 +3,11 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  UnauthorizedException,
   NotFoundException,
 } from '@nestjs/common';
 import {
+  AuthErrorCode,
   GroupErrorCode,
   GroupRole,
   USER_MAX_GROUPS,
@@ -38,13 +40,40 @@ export async function lockGroup(tx: Tx, groupId: string): Promise<boolean> {
  */
 export async function assertGroupRoom(tx: Tx, userId: string): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'user-groups:' + userId}))`;
-  const count = await tx.groupMember.count({ where: { userId } });
+  // La liste perso d'un invité ne compte pas : il peut rejoindre un groupe.
+  const count = await tx.groupMember.count({
+    where: { userId, group: { personal: false } },
+  });
   if (count >= USER_MAX_GROUPS) {
     throw new ConflictException({
       code: GroupErrorCode.TOO_MANY_GROUPS,
       message: 'Un seul groupe par personne pour le moment',
     });
   }
+}
+
+/** Créer un groupe, inviter dans sa liste perso : réservé aux vrais comptes. */
+export function accountRequired() {
+  return new ForbiddenException({
+    code: GroupErrorCode.ACCOUNT_REQUIRED,
+    message: 'Créez votre compte pour créer un groupe',
+  });
+}
+
+/**
+ * Refuse l'action à un compte invité. À appeler dans la transaction : le
+ * verrou du compte empêche qu'il soit supprimé entre-temps.
+ */
+export async function assertFullAccount(tx: Tx, userId: string) {
+  const [user] = await tx.$queryRaw<{ email: string | null }[]>`
+    SELECT email FROM users WHERE id = ${userId}::uuid FOR SHARE`;
+  if (!user) {
+    throw new UnauthorizedException({
+      code: AuthErrorCode.UNAUTHENTICATED,
+      message: 'Compte introuvable',
+    });
+  }
+  if (user.email === null) throw accountRequired();
 }
 
 export function ownerOnly() {
@@ -74,14 +103,19 @@ export class GroupsService {
         role,
         memberCount: group._count.members,
         activeTitleCount: await countActiveTitles(this.prisma, group.id),
+        personal: group.personal,
       });
     }
     return summaries.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   }
 
-  /** Crée un groupe dont l'utilisateur est le propriétaire (et, pour l'instant, le seul membre). */
+  /**
+   * Crée un groupe dont l'utilisateur est le propriétaire (et, pour
+   * l'instant, le seul membre). Pas pour un compte invité.
+   */
   async create(userId: string, name: string): Promise<GroupDetail> {
     const group = await this.prisma.$transaction(async (tx) => {
+      await assertFullAccount(tx, userId);
       await assertGroupRoom(tx, userId);
       return tx.group.create({
         data: { name, members: { create: { userId, role: GroupRole.OWNER } } },
@@ -123,6 +157,7 @@ export class GroupsService {
       role: me.role,
       memberCount: members.length,
       activeTitleCount: await countActiveTitles(this.prisma, group.id),
+      personal: group.personal,
       createdAt: group.createdAt.toISOString(),
       members,
     };
