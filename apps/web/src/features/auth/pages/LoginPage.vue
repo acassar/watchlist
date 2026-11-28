@@ -6,7 +6,9 @@ import {
   isGoogleErrorCode,
   loginRequestSchema,
 } from '@watchlist/shared';
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
+import { guestApi } from '@/features/guest/api';
+import { guestTransfer } from '@/features/guest/storage';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiRequestError } from '@/api/http';
@@ -62,6 +64,16 @@ async function submit(event: Promise<{ valid: boolean }>) {
     loading.value = false;
   }
 }
+
+// Invité : ticket pris avant la connexion (y compris par Google, qui quitte
+// la page) pour proposer ensuite de garder des titres de sa liste.
+onMounted(() => {
+  if (!auth.isGuest) return;
+  guestApi
+    .transferTicket()
+    .then(({ ticket }) => guestTransfer.set(ticket))
+    .catch(() => undefined);
+});
 
 async function resend() {
   const normalized = emailSchema.parse(email.value);

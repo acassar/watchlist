@@ -14,6 +14,12 @@ import { ConfigService } from '@nestjs/config';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import {
   deleteAccountRequestSchema,
+  guestTransferPreviewRequestSchema,
+  guestTransferRequestSchema,
+  type GuestTransferPreview,
+  type GuestTransferPreviewRequest,
+  type GuestTransferRequest,
+  type GuestTransferResult,
   updateDisplayNameRequestSchema,
   updateLocaleRequestSchema,
   type UpdateDisplayNameRequest,
@@ -33,6 +39,7 @@ import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import type { Env } from '../config.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AccountService, accountNotFound } from './account.service.js';
+import { GuestTransferService } from './guest-transfer.service.js';
 
 @Controller('me')
 export class UsersController {
@@ -41,6 +48,7 @@ export class UsersController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly account: AccountService,
+    private readonly guestTransfer: GuestTransferService,
     config: ConfigService<Env, true>,
   ) {
     this.secureCookie = config.get('COOKIE_SECURE');
@@ -84,6 +92,28 @@ export class UsersController {
     });
     if (count === 0) throw accountNotFound();
     return this.me(current);
+  }
+
+  /** Titres d'une ancienne liste d'invité qu'on peut reprendre, et où. */
+  @Post('guest-transfer/preview')
+  @HttpCode(HttpStatus.OK)
+  previewGuestTransfer(
+    @CurrentUser() current: AuthenticatedUser,
+    @Body(new ZodValidationPipe(guestTransferPreviewRequestSchema))
+    body: GuestTransferPreviewRequest,
+  ): Promise<GuestTransferPreview> {
+    return this.guestTransfer.preview(current.id, body.ticket);
+  }
+
+  /** Reprend les titres choisis, puis supprime le compte invité. */
+  @Post('guest-transfer')
+  @HttpCode(HttpStatus.OK)
+  transferGuest(
+    @CurrentUser() current: AuthenticatedUser,
+    @Body(new ZodValidationPipe(guestTransferRequestSchema))
+    body: GuestTransferRequest,
+  ): Promise<GuestTransferResult> {
+    return this.guestTransfer.transfer(current.id, body);
   }
 
   /** Export RGPD : un fichier JSON téléchargé tel quel. */

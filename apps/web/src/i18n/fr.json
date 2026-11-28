@@ -154,7 +154,8 @@
     "NO_PASSWORD": "Réservé aux comptes avec un mot de passe.",
     "EMAIL_TAKEN": "Cette adresse est maintenant utilisée par un autre compte. Écrivez-nous à contact@canapact.fr, on regarde ça avec vous.",
     "ACCOUNT_REQUIRED": "Créez votre compte pour ça : c'est gratuit, et votre liste vous suit.",
-    "NOT_A_GUEST": "Votre compte a déjà une adresse."
+    "NOT_A_GUEST": "Votre compte a déjà une adresse.",
+    "TRANSFER_INVALID": "Ce lien vers votre liste d'invité a expiré (30 minutes) ou elle a déjà été traitée. Elle sera supprimée après 30 jours sans visite."
   },
   "common": {
     "back": "Retour",
@@ -503,7 +504,7 @@
     "join": "Rejoindre un groupe",
     "createAccount": "Créer mon compte",
     "keepList": "Garder ma liste",
-    "loginWarning": "Vous êtes en invité. Vous connecter à un autre compte quitte votre liste d'invité, qui sera effacée après {days} jours. Pour la garder, créez plutôt votre compte.",
+    "loginWarning": "Vous êtes en invité. Une fois connecté à votre compte, vous choisirez les titres de votre liste d'invité à y garder, puis elle sera détruite. Pas encore de compte ? Créez-le plutôt : tout est gardé.",
     "inviteHint": "Pour inviter quelqu'un dans votre liste, créez votre compte : c'est gratuit, et votre liste vous suit.",
     "delete": "Votre compte invité, votre liste perso et tous vos avis sont effacés tout de suite. Dans un groupe rejoint, vos titres restent, signés « ancien membre ».",
     "banner": {
@@ -521,5 +522,18 @@
       "body": "Sans adresse ni mot de passe, impossible d'y revenir : votre liste sera perdue (effacée après {days} jours). Créez plutôt votre compte pour la garder.",
       "confirm": "Me déconnecter quand même"
     }
+  },
+  "guestTransfer": {
+    "title": "Garder quels titres ?",
+    "subtitle": "Vous voilà connecté. Choisissez ce que vous gardez de votre liste d'invité.",
+    "warning": "Ensuite, votre liste d'invité est détruite : les titres que vous ne cochez pas sont perdus.",
+    "group": "Les ajouter à",
+    "into": "Ils rejoindront « {name} ».",
+    "newList": "Ils rejoindront votre liste perso, créée pour l'occasion.",
+    "selected": "{count} sur {total} choisis",
+    "all": "Tout cocher",
+    "none": "Tout décocher",
+    "keep": "Garder ce titre | Garder ces {n} titres",
+    "drop": "Ne rien garder"
   }
 }

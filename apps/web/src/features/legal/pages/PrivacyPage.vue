@@ -73,7 +73,9 @@ const CNIL_COMPLAINT = 'https://www.cnil.fr/fr/plaintes';
               pendant 30 jours est supprimé avec sa liste perso, comme si vous
               le faisiez depuis les réglages, sans prévenance : nous n'avons
               aucune adresse pour vous écrire. S'il devient un compte complet
-              (adresse ou Google), ce sont les durées ci-dessus.
+              (adresse ou Google), ce sont les durées ci-dessus. Si vous vous
+              connectez à un compte existant, vous choisissez les titres repris
+              dans ce compte, puis le compte invité est supprimé.
             </td>
           </tr>
           <tr>
@@ -295,7 +297,8 @@ const CNIL_COMPLAINT = 'https://www.cnil.fr/fr/plaintes';
         groupe où vous avez ajouté un titre, une invitation (7 jours) ou un lien
         partagé (24 heures) en attente de connexion, le fait d'avoir vu le tuto,
         la langue choisie et, en invité, le rappel « créez votre compte » mis de
-        côté (3 jours) ;
+        côté (3 jours) ou le ticket de transfert de votre liste d'invité vers un
+        compte existant (25 minutes) ;
       </li>
       <li>
         le cache de l'app installée (interface seulement, aucune donnée

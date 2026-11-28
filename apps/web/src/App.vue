@@ -19,6 +19,7 @@ import { useAuthStore } from '@/features/auth/store';
 import GroupSwitcher from '@/features/groups/components/GroupSwitcher.vue';
 import { pendingInvite, pendingShare } from '@/features/groups/storage';
 import { useGroupsStore } from '@/features/groups/store';
+import { guestTransfer } from '@/features/guest/storage';
 import { usePlaylistsStore } from '@/features/playlists/store';
 import AddTitleSheet from '@/features/titles/components/AddTitleSheet.vue';
 import { useTitlesStore } from '@/features/titles/store';
@@ -100,6 +101,7 @@ async function logout() {
   // pas suivre le compte suivant.
   pendingInvite.clear();
   pendingShare.clear();
+  guestTransfer.clear();
   await router.replace({ name: wasGuest ? 'welcome' : 'login' });
 }
 </script>

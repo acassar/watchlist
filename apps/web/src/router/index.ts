@@ -7,6 +7,7 @@ import {
 import { findSharedLink } from '@watchlist/shared';
 import { useAuthStore } from '@/features/auth/store';
 import { pendingInvite, pendingShare } from '@/features/groups/storage';
+import { guestTransfer } from '@/features/guest/storage';
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -167,6 +168,13 @@ export const routes: RouteRecordRaw[] = [
     beforeEnter: () => (useAuthStore().isGuest ? true : '/'),
   },
   {
+    // Ancien invité connecté à un compte existant : garder quels titres ?
+    path: '/transfer',
+    name: 'guest-transfer',
+    component: () => import('@/features/guest/pages/TransferGuestPage.vue'),
+    meta: { layout: 'auth' },
+  },
+  {
     path: '/login',
     name: 'login',
     component: () => import('@/features/auth/pages/LoginPage.vue'),
@@ -246,6 +254,16 @@ export function installAuthGuard(router: Router) {
       if (!(auth.isGuest && to.meta.allowGuestAccount)) return '/';
     }
     if (to.meta.legal) return true;
+    // Invité qui vient de se connecter à son compte : sa liste d'invité
+    // attend qu'il choisisse quoi garder (elle sera détruite ensuite).
+    if (
+      auth.isAuthenticated &&
+      !auth.isGuest &&
+      to.name !== 'guest-transfer' &&
+      guestTransfer.get()
+    ) {
+      return { name: 'guest-transfer' };
+    }
     // Invitation ouverte avant de se connecter : on y revient une fois connecté.
     if (
       auth.isAuthenticated &&
