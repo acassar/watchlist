@@ -288,6 +288,7 @@ describe('mode invité (écrans)', () => {
           author: 'Rick Astley',
           thumbnailUrl: null,
           unavailable: false,
+          alreadyIn: [],
         },
         {
           id: 't2',
@@ -295,6 +296,7 @@ describe('mode invité (écrans)', () => {
           author: null,
           thumbnailUrl: null,
           unavailable: false,
+          alreadyIn: [],
         },
       ],
       groups: [{ id: 'g1', name: 'Nous deux', activeTitleCount: 3 }],
@@ -350,6 +352,44 @@ describe('mode invité (écrans)', () => {
         expect(router.currentRoute.value.name).toBe('alone'),
       );
       expect(guestTransfer.get()).toBeNull();
+    });
+
+    it('groupe presque plein : demande d’en décocher, un doublon ne compte pas', async () => {
+      guestTransfer.set('tkt');
+      const fetchMock = fetchByUrl({
+        '/api/auth/refresh': [accountSession],
+        '/api/groups': [[200, [nousDeux]]],
+        '/api/me/guest-transfer/preview': [
+          [
+            200,
+            {
+              titles: [
+                { ...preview.titles[0]!, alreadyIn: ['g1'] },
+                ...preview.titles.slice(1),
+              ],
+              groups: [{ id: 'g1', name: 'Nous deux', activeTitleCount: 50 }],
+            },
+          ],
+        ],
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      const { wrapper } = await mountAt('/alone');
+      expect(wrapper.text()).toContain('Déjà dans ce groupe');
+      expect(el('[data-test="transfer-too-many"]').textContent).toContain(
+        'Décochez-en 1',
+      );
+      expect(
+        wrapper.find('[data-test="transfer-keep"]').attributes('disabled'),
+      ).toBeDefined();
+
+      // Le second décoché : il ne reste que le doublon, qui passe.
+      const rows = wrapper.findAll(
+        '[data-test="transfer-titles"] .v-list-item',
+      );
+      await rows[1].trigger('click');
+      expect(wrapper.find('[data-test="transfer-too-many"]').exists()).toBe(
+        false,
+      );
     });
 
     it('liste d’invité vide : rien à choisir', async () => {

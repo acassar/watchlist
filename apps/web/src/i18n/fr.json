@@ -155,7 +155,8 @@
     "EMAIL_TAKEN": "Cette adresse est maintenant utilisée par un autre compte. Écrivez-nous à contact@canapact.fr, on regarde ça avec vous.",
     "ACCOUNT_REQUIRED": "Créez votre compte pour ça : c'est gratuit, et votre liste vous suit.",
     "NOT_A_GUEST": "Votre compte a déjà une adresse.",
-    "TRANSFER_INVALID": "Ce lien vers votre liste d'invité a expiré (30 minutes) ou elle a déjà été traitée. Elle sera supprimée après 30 jours sans visite."
+    "TRANSFER_INVALID": "Ce lien vers votre liste d'invité a expiré (30 minutes) ou elle a déjà été traitée. Elle sera supprimée après 30 jours sans visite.",
+    "TRANSFER_GROUP_REQUIRED": "Choisissez le groupe où verser les titres."
   },
   "common": {
     "back": "Retour",
@@ -534,6 +535,8 @@
     "all": "Tout cocher",
     "none": "Tout décocher",
     "keep": "Garder ce titre | Garder ces {n} titres",
-    "drop": "Ne rien garder"
+    "drop": "Ne rien garder",
+    "alreadyThere": "Déjà dans ce groupe",
+    "tooMany": "Place libre dans ce groupe : {room} (maximum {max} titres en cours). Décochez-en {n}."
   }
 }

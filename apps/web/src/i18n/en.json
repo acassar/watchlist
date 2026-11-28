@@ -155,7 +155,8 @@
     "EMAIL_TAKEN": "This address is now used by another account. Write to us at contact@canapact.fr and we'll sort it out with you.",
     "ACCOUNT_REQUIRED": "Create your account for that: it's free, and your list comes with you.",
     "NOT_A_GUEST": "Your account already has an email address.",
-    "TRANSFER_INVALID": "This link to your guest list has expired (30 minutes) or it has already been handled. It will be deleted after 30 days without a visit."
+    "TRANSFER_INVALID": "This link to your guest list has expired (30 minutes) or it has already been handled. It will be deleted after 30 days without a visit.",
+    "TRANSFER_GROUP_REQUIRED": "Choose the group to add the titles to."
   },
   "common": {
     "back": "Back",
@@ -534,6 +535,8 @@
     "all": "Tick all",
     "none": "Untick all",
     "keep": "Keep this title | Keep these {n} titles",
-    "drop": "Keep nothing"
+    "drop": "Keep nothing",
+    "alreadyThere": "Already in this group",
+    "tooMany": "Room left in this group: {room} (up to {max} titles in progress). Untick {n}."
   }
 }

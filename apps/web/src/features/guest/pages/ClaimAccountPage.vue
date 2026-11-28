@@ -15,7 +15,11 @@ import GoogleButton from '@/features/auth/components/GoogleButton.vue';
 import PasswordField from '@/features/auth/components/PasswordField.vue';
 import { useAuthStore } from '@/features/auth/store';
 import { apiErrorMessage, zodRule } from '@/features/auth/validation';
-import { isDefaultGuestName } from '../storage';
+import { guestTransfer, isDefaultGuestName } from '../storage';
+
+// Créer son compte garde toute la liste : plus rien à transférer (un ticket
+// pris en passant par la connexion renverrait sinon vers /transfer).
+guestTransfer.clear();
 
 const auth = useAuthStore();
 const route = useRoute();

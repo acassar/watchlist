@@ -53,6 +53,8 @@ export const GuestErrorCode = {
   NOT_A_GUEST: 'NOT_A_GUEST',
   /** Ticket de transfert expiré, ou compte invité déjà supprimé. */
   TRANSFER_INVALID: 'TRANSFER_INVALID',
+  /** Transfert sans groupe alors que le compte en a au moins un. */
+  TRANSFER_GROUP_REQUIRED: 'TRANSFER_GROUP_REQUIRED',
 } as const;
 export type GuestErrorCode =
   (typeof GuestErrorCode)[keyof typeof GuestErrorCode];
@@ -90,6 +92,8 @@ export interface GuestTransferPreview {
     author: string | null;
     thumbnailUrl: string | null;
     unavailable: boolean;
+    /** Groupes du compte qui ont déjà ce titre (il y sera sauté). */
+    alreadyIn: string[];
   }[];
   /** Groupes du compte où les verser (vide : une liste perso sera créée). */
   groups: {
@@ -113,6 +117,6 @@ export type GuestTransferRequest = z.infer<typeof guestTransferRequestSchema>;
 export interface GuestTransferResult {
   /** Titres ajoutés au groupe choisi. */
   imported: number;
-  /** Déjà dans le groupe, ou plus de place (50 en cours). */
+  /** Déjà dans le groupe. */
   skipped: number;
 }

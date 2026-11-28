@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import type { GuestTransferPreview } from '@watchlist/shared';
+import {
+  GROUP_MAX_ACTIVE_TITLES,
+  type GuestTransferPreview,
+} from '@watchlist/shared';
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import AuthLayout from '@/features/auth/components/AuthLayout.vue';
@@ -31,6 +34,23 @@ const allSelected = computed(
     preview.value.titles.length > 0 &&
     count.value === preview.value.titles.length,
 );
+
+/** Titre déjà dans le groupe choisi : il y sera sauté (pas de doublon). */
+function alreadyThere(title: GuestTransferPreview['titles'][number]) {
+  return groupId.value !== null && title.alreadyIn.includes(groupId.value);
+}
+// Place en cours dans le groupe choisi (une liste perso créée part de zéro).
+const room = computed(() => {
+  const target = preview.value?.groups.find((g) => g.id === groupId.value);
+  return GROUP_MAX_ACTIVE_TITLES - (target?.activeTitleCount ?? 0);
+});
+const overBy = computed(() => {
+  const added =
+    preview.value?.titles.filter(
+      (t) => selected.value.includes(t.id) && !alreadyThere(t),
+    ).length ?? 0;
+  return Math.max(0, added - Math.max(0, room.value));
+});
 
 function toggleAll() {
   selected.value = allSelected.value
@@ -172,12 +192,29 @@ onMounted(async () => {
           <v-list-item-title class="text-wrap">
             {{ title.unavailable ? $t('titles.unavailable') : title.title }}
           </v-list-item-title>
-          <v-list-item-subtitle v-if="title.author">
+          <v-list-item-subtitle v-if="alreadyThere(title)">
+            {{ $t('guestTransfer.alreadyThere') }}
+          </v-list-item-subtitle>
+          <v-list-item-subtitle v-else-if="title.author">
             {{ title.author }}
           </v-list-item-subtitle>
         </v-list-item>
       </v-list>
 
+      <v-alert
+        v-if="overBy > 0"
+        type="info"
+        variant="tonal"
+        class="mb-4"
+        :text="
+          $t('guestTransfer.tooMany', {
+            room: Math.max(0, room),
+            max: GROUP_MAX_ACTIVE_TITLES,
+            n: overBy,
+          })
+        "
+        data-test="transfer-too-many"
+      />
       <v-alert
         v-if="error"
         type="error"
@@ -192,7 +229,7 @@ onMounted(async () => {
         rounded="pill"
         block
         class="mb-2"
-        :disabled="count === 0 || saving === 'drop'"
+        :disabled="count === 0 || overBy > 0 || saving === 'drop'"
         :loading="saving === 'keep'"
         data-test="transfer-keep"
         @click="submit(true)"

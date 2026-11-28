@@ -210,6 +210,106 @@ describe('Transfert d’une liste d’invité vers un compte existant (e2e)', ()
     expect(res.body).toEqual({ imported: 1, skipped: 1 });
   });
 
+  it('signale les titres déjà présents dans un groupe du compte', async () => {
+    const guest = await guestWithTitles(['aaa', 'bbb']);
+    const ticket = await ticketOf(guest);
+    const adrien = await createUser(t, 'Adrien');
+    const groupId = await groupOf(adrien);
+    const media = await t.prisma.mediaItem.findFirstOrThrow({
+      where: { externalId: 'aaa' },
+    });
+    await t.prisma.groupTitle.create({
+      data: { groupId, mediaItemId: media.id, addedById: adrien.id },
+    });
+    const res = await http()
+      .post('/api/me/guest-transfer/preview')
+      .set(adrien.auth)
+      .send({ ticket })
+      .expect(200);
+    const byId = Object.fromEntries(
+      res.body.titles.map((x: { id: string; alreadyIn: string[] }) => [
+        x.id,
+        x.alreadyIn,
+      ]),
+    );
+    expect(byId[guest.titleIds.aaa]).toEqual([groupId]);
+    expect(byId[guest.titleIds.bbb]).toEqual([]);
+  });
+
+  it('refuse au-delà de 50 titres en cours, sans rien ajouter ni supprimer l’invité', async () => {
+    const guest = await guestWithTitles(['aaa', 'bbb']);
+    const ticket = await ticketOf(guest);
+    const adrien = await createUser(t, 'Adrien');
+    const groupId = await groupOf(adrien);
+    for (let i = 0; i < 49; i++) {
+      const media = await t.prisma.mediaItem.create({
+        data: {
+          source: 'YOUTUBE',
+          externalId: `plein${i}`,
+          url: `https://www.youtube.com/watch?v=plein${i}`,
+          title: `Plein ${i}`,
+          fetchedAt: new Date(),
+        },
+      });
+      await t.prisma.groupTitle.create({
+        data: { groupId, mediaItemId: media.id, addedById: adrien.id },
+      });
+    }
+    const res = await http()
+      .post('/api/me/guest-transfer')
+      .set(adrien.auth)
+      .send({
+        ticket,
+        groupId,
+        titleIds: [guest.titleIds.aaa, guest.titleIds.bbb],
+      })
+      .expect(409);
+    expect(res.body.code).toBe('TOO_MANY_ACTIVE_TITLES');
+    expect(await t.prisma.groupTitle.count({ where: { groupId } })).toBe(49);
+    expect(await t.prisma.user.count({ where: { id: guest.id } })).toBe(1);
+
+    // Un seul titre passe.
+    await http()
+      .post('/api/me/guest-transfer')
+      .set(adrien.auth)
+      .send({ ticket, groupId, titleIds: [guest.titleIds.aaa] })
+      .expect(200);
+    expect(await t.prisma.groupTitle.count({ where: { groupId } })).toBe(50);
+    expect(await t.prisma.user.count({ where: { id: guest.id } })).toBe(0);
+  });
+
+  it('sans groupe choisi alors que le compte en a un : refus', async () => {
+    const guest = await guestWithTitles(['aaa']);
+    const ticket = await ticketOf(guest);
+    const adrien = await createUser(t, 'Adrien');
+    await groupOf(adrien);
+    const res = await http()
+      .post('/api/me/guest-transfer')
+      .set(adrien.auth)
+      .send({ ticket, groupId: null, titleIds: [guest.titleIds.aaa] })
+      .expect(400);
+    expect(res.body.code).toBe('TRANSFER_GROUP_REQUIRED');
+    expect(await t.prisma.group.count({ where: { personal: true } })).toBe(1);
+    expect(await t.prisma.user.count({ where: { id: guest.id } })).toBe(1);
+  });
+
+  it('deux transferts simultanés du même ticket : un seul passe', async () => {
+    const guest = await guestWithTitles(['aaa']);
+    const ticket = await ticketOf(guest);
+    const adrien = await createUser(t, 'Adrien');
+    const groupId = await groupOf(adrien);
+    const send = () =>
+      http()
+        .post('/api/me/guest-transfer')
+        .set(adrien.auth)
+        .send({ ticket, groupId, titleIds: [guest.titleIds.aaa] });
+    const results = await Promise.all([send(), send()]);
+    expect(results.map((r) => r.status).sort((a, b) => a - b)).toEqual([
+      200, 404,
+    ]);
+    expect(await t.prisma.groupTitle.count({ where: { groupId } })).toBe(1);
+  });
+
   it('refuse un groupe dont le compte n’est pas membre, sans supprimer l’invité', async () => {
     const guest = await guestWithTitles(['aaa']);
     const ticket = await ticketOf(guest);
