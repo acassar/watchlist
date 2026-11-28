@@ -6,7 +6,7 @@ import App from '@/App.vue';
 import { i18n } from '@/plugins/i18n';
 import { createAppRouter } from '@/router';
 import { fakeUser, fetchByUrl } from '@/test/setup';
-import { guestBanner, GUEST_BANNER_SNOOZE_MS } from './storage';
+import { guestBanner, GUEST_BANNER_SNOOZE_MS, guestTransfer } from './storage';
 
 const guestUser = {
   ...fakeUser,
@@ -273,5 +273,145 @@ describe('mode invité (écrans)', () => {
     await vi.waitFor(() =>
       expect(router.currentRoute.value.name).toBe('welcome'),
     );
+  });
+
+  describe('transfert vers un compte existant', () => {
+    const accountSession = [
+      200,
+      { accessToken: 'jwt', user: fakeUser },
+    ] as const;
+    const preview = {
+      titles: [
+        {
+          id: 't1',
+          title: 'Rick',
+          author: 'Rick Astley',
+          thumbnailUrl: null,
+          unavailable: false,
+          alreadyIn: [],
+        },
+        {
+          id: 't2',
+          title: 'Chat',
+          author: null,
+          thumbnailUrl: null,
+          unavailable: false,
+          alreadyIn: [],
+        },
+      ],
+      groups: [{ id: 'g1', name: 'Nous deux', activeTitleCount: 3 }],
+    };
+
+    it('invité sur la connexion : prévient et prend un ticket', async () => {
+      const fetchMock = fetchByUrl({
+        '/api/auth/refresh': [guestSession],
+        '/api/groups': [[200, [myList]]],
+        '/api/auth/guest/transfer-ticket': [[200, { ticket: 'tkt' }]],
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      await mountAt('/login');
+      expect(el('[data-test="guest-login-warning"]').textContent).toContain(
+        'vous choisirez les titres',
+      );
+      expect(guestTransfer.get()).toBe('tkt');
+    });
+
+    it('une fois connecté : choisit les titres à garder, puis l’invité est détruit', async () => {
+      guestTransfer.set('tkt');
+      const fetchMock = fetchByUrl({
+        '/api/auth/refresh': [accountSession],
+        '/api/groups': [[200, [nousDeux]]],
+        '/api/me/guest-transfer/preview': [[200, preview]],
+        '/api/me/guest-transfer': [[200, { imported: 1, skipped: 0 }]],
+        '/api/groups/g1/titles': [[200, emptyTitles]],
+        '/api/groups/g1/playlists/sync': [[200, {}]],
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      const { router, wrapper } = await mountAt('/alone');
+      expect(router.currentRoute.value.name).toBe('guest-transfer');
+      expect(el('[data-test="transfer-warning"]').textContent).toContain(
+        'détruite',
+      );
+      expect(wrapper.text()).toContain('2 sur 2 choisis');
+
+      // Décoche le second titre.
+      const rows = wrapper.findAll(
+        '[data-test="transfer-titles"] .v-list-item',
+      );
+      await rows[1].trigger('click');
+      expect(wrapper.text()).toContain('1 sur 2 choisis');
+      await wrapper.find('[data-test="transfer-keep"]').trigger('click');
+      await settle();
+
+      expect(sentTo(fetchMock, '/api/me/guest-transfer')).toEqual({
+        ticket: 'tkt',
+        groupId: 'g1',
+        titleIds: ['t1'],
+      });
+      await vi.waitFor(() =>
+        expect(router.currentRoute.value.name).toBe('alone'),
+      );
+      expect(guestTransfer.get()).toBeNull();
+    });
+
+    it('groupe presque plein : demande d’en décocher, un doublon ne compte pas', async () => {
+      guestTransfer.set('tkt');
+      const fetchMock = fetchByUrl({
+        '/api/auth/refresh': [accountSession],
+        '/api/groups': [[200, [nousDeux]]],
+        '/api/me/guest-transfer/preview': [
+          [
+            200,
+            {
+              titles: [
+                { ...preview.titles[0]!, alreadyIn: ['g1'] },
+                ...preview.titles.slice(1),
+              ],
+              groups: [{ id: 'g1', name: 'Nous deux', activeTitleCount: 50 }],
+            },
+          ],
+        ],
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      const { wrapper } = await mountAt('/alone');
+      expect(wrapper.text()).toContain('Déjà dans ce groupe');
+      expect(el('[data-test="transfer-too-many"]').textContent).toContain(
+        'Décochez-en 1',
+      );
+      expect(
+        wrapper.find('[data-test="transfer-keep"]').attributes('disabled'),
+      ).toBeDefined();
+
+      // Le second décoché : il ne reste que le doublon, qui passe.
+      const rows = wrapper.findAll(
+        '[data-test="transfer-titles"] .v-list-item',
+      );
+      await rows[1].trigger('click');
+      expect(wrapper.find('[data-test="transfer-too-many"]').exists()).toBe(
+        false,
+      );
+    });
+
+    it('liste d’invité vide : rien à choisir', async () => {
+      guestTransfer.set('tkt');
+      const fetchMock = fetchByUrl({
+        '/api/auth/refresh': [accountSession],
+        '/api/groups': [[200, [nousDeux]]],
+        '/api/me/guest-transfer/preview': [[200, { ...preview, titles: [] }]],
+        '/api/me/guest-transfer': [[200, { imported: 0, skipped: 0 }]],
+        '/api/groups/g1/titles': [[200, emptyTitles]],
+        '/api/groups/g1/playlists/sync': [[200, {}]],
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      const { router } = await mountAt('/alone');
+      await vi.waitFor(() =>
+        expect(router.currentRoute.value.name).toBe('alone'),
+      );
+      expect(sentTo(fetchMock, '/api/me/guest-transfer')).toEqual({
+        ticket: 'tkt',
+        groupId: null,
+        titleIds: [],
+      });
+    });
   });
 });

@@ -187,19 +187,7 @@ export class AuthService {
    * comptes ne sont pas fusionnés.
    */
   async claimGuest(userId: string, dto: ClaimGuestRequest): Promise<void> {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) {
-      throw new UnauthorizedException({
-        code: AuthErrorCode.UNAUTHENTICATED,
-        message: 'Compte introuvable',
-      });
-    }
-    if (!isGuest(user)) {
-      throw new ConflictException({
-        code: GuestErrorCode.NOT_A_GUEST,
-        message: 'Ce compte a déjà une adresse',
-      });
-    }
+    const user = await this.assertGuest(userId);
     const holder = await this.prisma.user.findUnique({
       where: { email: dto.email },
     });
@@ -232,6 +220,24 @@ export class AuthService {
       );
     }
     await this.mail.sendVerifyEmail({ ...named, email: dto.email }, token);
+  }
+
+  /** Le compte invité de cette session, sinon une erreur. */
+  async assertGuest(userId: string): Promise<User> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new UnauthorizedException({
+        code: AuthErrorCode.UNAUTHENTICATED,
+        message: 'Compte introuvable',
+      });
+    }
+    if (!isGuest(user)) {
+      throw new ConflictException({
+        code: GuestErrorCode.NOT_A_GUEST,
+        message: 'Ce compte a déjà une adresse',
+      });
+    }
+    return user;
   }
 
   /**

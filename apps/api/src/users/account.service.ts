@@ -239,34 +239,9 @@ export class AccountService {
     stillEligible?: (tx: Prisma.TransactionClient) => Promise<boolean>,
   ): Promise<boolean> {
     try {
-      await this.prisma.$transaction(async (tx) => {
-        const departed = new Set<string>();
-        const departAll = async () => {
-          const memberships = await tx.groupMember.findMany({
-            where: { userId, groupId: { notIn: [...departed] } },
-            select: { groupId: true },
-          });
-          // Verrous toujours pris dans le même ordre : deux suppressions
-          // simultanées dans des groupes communs ne peuvent pas s'interbloquer.
-          for (const groupId of memberships.map((m) => m.groupId).sort()) {
-            if (await lockGroup(tx, groupId)) {
-              await this.groups.depart(tx, groupId, userId);
-            }
-            departed.add(groupId);
-          }
-        };
-        await departAll();
-        // Verrou sur le compte : tant qu'il est tenu, aucun groupe ne peut être
-        // créé ni rejoint à son nom (la clé étrangère attend). Un groupe créé
-        // juste avant est rattrapé par le second passage, sinon il resterait
-        // sans membre ni propriétaire après la cascade.
-        await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
-        if (stillEligible && !(await stillEligible(tx)))
-          throw new NotEligible();
-        await departAll();
-        // deleteMany : pas d'erreur si une requête parallèle l'a déjà supprimé.
-        await tx.user.deleteMany({ where: { id: userId } });
-      });
+      await this.prisma.$transaction((tx) =>
+        this.eraseIn(tx, userId, stillEligible),
+      );
       return true;
     } catch (error) {
       // Annule aussi les départs de groupe déjà faits dans la transaction.
@@ -274,6 +249,43 @@ export class AccountService {
       throw error;
     }
   }
+
+  /**
+   * Comme erase(), dans une transaction existante (transfert d'une liste
+   * d'invité : reprise des titres et suppression ensemble, ou rien). Lève
+   * NotEligible si `stillEligible` renvoie false, ce qui annule tout.
+   */
+  async eraseIn(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    stillEligible?: (tx: Prisma.TransactionClient) => Promise<boolean>,
+  ): Promise<void> {
+    const departed = new Set<string>();
+    const departAll = async () => {
+      const memberships = await tx.groupMember.findMany({
+        where: { userId, groupId: { notIn: [...departed] } },
+        select: { groupId: true },
+      });
+      // Verrous toujours pris dans le même ordre : deux suppressions
+      // simultanées dans des groupes communs ne peuvent pas s'interbloquer.
+      for (const groupId of memberships.map((m) => m.groupId).sort()) {
+        if (await lockGroup(tx, groupId)) {
+          await this.groups.depart(tx, groupId, userId);
+        }
+        departed.add(groupId);
+      }
+    };
+    await departAll();
+    // Verrou sur le compte : tant qu'il est tenu, aucun groupe ne peut être
+    // créé ni rejoint à son nom (la clé étrangère attend). Un groupe créé
+    // juste avant est rattrapé par le second passage, sinon il resterait
+    // sans membre ni propriétaire après la cascade.
+    await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
+    if (stillEligible && !(await stillEligible(tx))) throw new NotEligible();
+    await departAll();
+    // deleteMany : pas d'erreur si une requête parallèle l'a déjà supprimé.
+    await tx.user.deleteMany({ where: { id: userId } });
+  }
 }
 
-class NotEligible extends Error {}
+export class NotEligible extends Error {}

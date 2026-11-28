@@ -11,6 +11,7 @@ import { ThrottlerGuard } from '@nestjs/throttler';
 import {
   claimGuestRequestSchema,
   type ClaimGuestRequest,
+  type GuestTransferTicket,
   changeEmailRequestSchema,
   changePasswordRequestSchema,
   resetPasswordRequestSchema,
@@ -23,6 +24,7 @@ import {
 import type { Request } from 'express';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { AuthService } from './auth.service.js';
+import { GuestTransferTicketService } from './guest-transfer-ticket.service.js';
 import { CredentialsService } from './credentials.service.js';
 import {
   CurrentUser,
@@ -42,7 +44,21 @@ export class CredentialsController {
   constructor(
     private readonly credentials: CredentialsService,
     private readonly auth: AuthService,
+    private readonly tickets: GuestTransferTicketService,
   ) {}
+
+  /**
+   * Invité qui va se connecter à un compte existant : ticket pour reprendre
+   * ensuite des titres de sa liste dans ce compte.
+   */
+  @Post('guest/transfer-ticket')
+  @HttpCode(HttpStatus.OK)
+  async transferTicket(
+    @CurrentUser() current: AuthenticatedUser,
+  ): Promise<GuestTransferTicket> {
+    await this.auth.assertGuest(current.id);
+    return { ticket: await this.tickets.issue(current.id) };
+  }
 
   /**
    * Compte invité qui devient un vrai compte : lien de confirmation envoyé à

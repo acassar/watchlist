@@ -11,6 +11,7 @@ import { AuthService } from './auth.service.js';
 import { CredentialsController } from './credentials.controller.js';
 import { CredentialsService } from './credentials.service.js';
 import { EmailTokenService } from './email-token.service.js';
+import { GuestTransferTicketService } from './guest-transfer-ticket.service.js';
 import { GoogleAuthController } from './google/google-auth.controller.js';
 import {
   GoogleAuthGuard,
@@ -58,6 +59,7 @@ import { RefreshTokenService } from './refresh-token.service.js';
     PasswordService,
     RefreshTokenService,
     EmailTokenService,
+    GuestTransferTicketService,
     GoogleStrategy,
     GoogleAuthService,
     GoogleEnabledGuard,
@@ -66,6 +68,6 @@ import { RefreshTokenService } from './refresh-token.service.js';
     { provide: APP_GUARD, useClass: JwtAuthGuard },
   ],
   // La suppression du compte redemande le mot de passe.
-  exports: [PasswordService],
+  exports: [PasswordService, GuestTransferTicketService],
 })
 export class AuthModule {}

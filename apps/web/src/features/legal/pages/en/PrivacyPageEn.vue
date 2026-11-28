@@ -68,7 +68,8 @@ const CNIL_COMPLAINT = 'https://www.cnil.fr/fr/plaintes';
               days is deleted along with its personal list, just as if you did
               it from the settings, without notice: we have no address to write
               to. If it becomes a full account (email or Google), the durations
-              above apply.
+              above apply. If you sign in to an existing account, you choose the
+              titles moved into that account, then the guest account is deleted.
             </td>
           </tr>
           <tr>
@@ -288,7 +289,8 @@ const CNIL_COMPLAINT = 'https://www.cnil.fr/fr/plaintes';
         added a title to, an invitation (7 days) or a shared link (24 hours)
         waiting for you to sign in, whether you have seen the tutorial, the
         chosen language and, as a guest, the “create your account” reminder you
-        put off (3 days);
+        put off (3 days) or the ticket to move your guest list into an existing
+        account (25 minutes);
       </li>
       <li>the installed app’s cache (interface only, no personal data).</li>
     </ul>
