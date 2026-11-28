@@ -122,7 +122,7 @@ describe('partage Android et page d’ajout', () => {
     vi.stubGlobal('fetch', fetchMock);
     const { router } = await mountAt(SHARE);
 
-    expect(router.currentRoute.value.name).toBe('login');
+    expect(router.currentRoute.value.name).toBe('welcome');
     expect(router.currentRoute.value.query.redirect).toBe('/share');
     expect(pendingShare.get()).toBe(LINK);
 

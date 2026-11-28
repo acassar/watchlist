@@ -91,6 +91,17 @@ export class RefreshTokenService {
     return first?.createdAt ?? fallback;
   }
 
+  /** Compte d'une session encore valide, sans la faire tourner. */
+  async userIdOf(rawToken: string): Promise<string | null> {
+    const existing = await this.prisma.refreshToken.findUnique({
+      where: { tokenHash: hashToken(rawToken) },
+      select: { userId: true, revokedAt: true, expiresAt: true },
+    });
+    return existing && !existing.revokedAt && existing.expiresAt > new Date()
+      ? existing.userId
+      : null;
+  }
+
   /** Déconnexion de cet appareil. */
   async revoke(rawToken: string): Promise<void> {
     const existing = await this.prisma.refreshToken.findUnique({

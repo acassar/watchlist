@@ -10,10 +10,11 @@ import type { GroupRole, MediaSourceType, MemberStatus } from './enums.js';
 /**
  * Suppression du compte. L'adresse retapée évite une suppression par erreur ;
  * le mot de passe (si le compte en a un) prouve que c'est bien la personne,
- * pas quelqu'un qui a trouvé le téléphone déverrouillé.
+ * pas quelqu'un qui a trouvé le téléphone déverrouillé. Un compte invité n'a
+ * ni l'un ni l'autre : l'adresse est alors absente.
  */
 export const deleteAccountRequestSchema = z.object({
-  confirmEmail: emailSchema,
+  confirmEmail: emailSchema.optional(),
   password: z
     .string()
     .max(PASSWORD_MAX_LENGTH, { error: 'validation.passwordTooLong' })
@@ -37,7 +38,7 @@ export type AccountErrorCode =
   (typeof AccountErrorCode)[keyof typeof AccountErrorCode];
 
 /** Version du format d'export, à incrémenter si sa forme change. */
-export const ACCOUNT_EXPORT_VERSION = 5;
+export const ACCOUNT_EXPORT_VERSION = 6;
 
 /**
  * Export des données (droit d'accès et portabilité, art. 15 et 20 du RGPD) :
@@ -51,7 +52,10 @@ export interface AccountExport {
   exportedAt: string;
   account: {
     id: string;
-    email: string;
+    /** Null pour un compte invité. */
+    email: string | null;
+    /** Compte invité (sans adresse) : supprimé après 30 jours sans visite. */
+    guest: boolean;
     displayName: string;
     /** Langue de l'interface et des emails. */
     locale: Locale;
@@ -61,7 +65,10 @@ export interface AccountExport {
     googleId: string | null;
     createdAt: string;
     updatedAt: string;
-    /** Dernière connexion ou reprise de session (purge après 3 ans sans). */
+    /**
+     * Dernière connexion ou reprise de session (purge après 3 ans sans, 30
+     * jours pour un compte invité).
+     */
     lastActiveAt: string;
     /** Email de prévenance avant suppression pour inactivité, s'il est parti. */
     inactivityWarnedAt: string | null;
@@ -97,6 +104,8 @@ export interface AccountExport {
     id: string;
     name: string;
     role: GroupRole;
+    /** Liste perso d'un compte invité. */
+    personal: boolean;
     joinedAt: string;
     /** Prénoms affichés des autres membres : on les voit dans l'app. */
     otherMembers: string[];

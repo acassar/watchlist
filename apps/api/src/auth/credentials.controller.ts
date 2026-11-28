@@ -9,6 +9,8 @@ import {
 } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import {
+  claimGuestRequestSchema,
+  type ClaimGuestRequest,
   changeEmailRequestSchema,
   changePasswordRequestSchema,
   resetPasswordRequestSchema,
@@ -20,6 +22,7 @@ import {
 } from '@watchlist/shared';
 import type { Request } from 'express';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
+import { AuthService } from './auth.service.js';
 import { CredentialsService } from './credentials.service.js';
 import {
   CurrentUser,
@@ -36,7 +39,24 @@ import { readRefreshCookie } from './refresh-cookie.js';
 @UseGuards(ThrottlerGuard)
 @Controller('auth')
 export class CredentialsController {
-  constructor(private readonly credentials: CredentialsService) {}
+  constructor(
+    private readonly credentials: CredentialsService,
+    private readonly auth: AuthService,
+  ) {}
+
+  /**
+   * Compte invité qui devient un vrai compte : lien de confirmation envoyé à
+   * l'adresse choisie (le compte ne change qu'au clic).
+   */
+  @Post('guest/claim')
+  @HttpCode(HttpStatus.ACCEPTED)
+  async claimGuest(
+    @CurrentUser() current: AuthenticatedUser,
+    @Body(new ZodValidationPipe(claimGuestRequestSchema))
+    body: ClaimGuestRequest,
+  ): Promise<void> {
+    await this.auth.claimGuest(current.id, body);
+  }
 
   @Post('password/change')
   @HttpCode(HttpStatus.NO_CONTENT)

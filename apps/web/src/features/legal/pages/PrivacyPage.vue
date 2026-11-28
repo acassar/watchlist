@@ -63,6 +63,21 @@ const CNIL_COMPLAINT = 'https://www.cnil.fr/fr/plaintes';
           </tr>
           <tr>
             <td>
+              Compte invité (« Continuer en invité ») : prénom affiché (« Invité
+              » si vous n'en donnez pas), langue, date de votre dernière visite.
+              Ni adresse email ni mot de passe.
+            </td>
+            <td>Utiliser Canapact tout de suite, sans créer de compte</td>
+            <td>
+              Jusqu'à la suppression du compte. Un compte invité sans visite
+              pendant 30 jours est supprimé avec sa liste perso, comme si vous
+              le faisiez depuis les réglages, sans prévenance : nous n'avons
+              aucune adresse pour vous écrire. S'il devient un compte complet
+              (adresse ou Google), ce sont les durées ci-dessus.
+            </td>
+          </tr>
+          <tr>
+            <td>
               Identifiant de votre compte Google, si vous l'utilisez pour vous
               connecter
             </td>
@@ -278,8 +293,9 @@ const CNIL_COMPLAINT = 'https://www.cnil.fr/fr/plaintes';
       <li>
         dans le stockage du navigateur : le dernier groupe ouvert, le dernier
         groupe où vous avez ajouté un titre, une invitation (7 jours) ou un lien
-        partagé (24 heures) en attente de connexion, le fait d'avoir vu le tuto
-        et la langue choisie ;
+        partagé (24 heures) en attente de connexion, le fait d'avoir vu le tuto,
+        la langue choisie et, en invité, le rappel « créez votre compte » mis de
+        côté (3 jours) ;
       </li>
       <li>
         le cache de l'app installée (interface seulement, aucune donnée

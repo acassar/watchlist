@@ -5,6 +5,8 @@ import type {
   AuthUser,
   ChangeEmailRequest,
   ChangePasswordRequest,
+  ClaimGuestRequest,
+  CreateGuestRequest,
   LoginRequest,
   RegisterRequest,
   ResetPasswordRequest,
@@ -18,10 +20,16 @@ const pub = { auth: false } as const;
  * Départ de la connexion Google : une navigation complète (pas un fetch), car
  * Google affiche sa propre page. `next` = où revenir une fois connecté.
  */
-export function googleLoginUrl(next: string, locale?: Locale): string {
+export function googleLoginUrl(
+  next: string,
+  locale?: Locale,
+  /** Compte invité qui devient un compte Google (garde ses données). */
+  claim = false,
+): string {
   const params = new URLSearchParams({ next });
   // Langue d'un compte créé au retour de Google.
   if (locale) params.set('locale', locale);
+  if (claim) params.set('claim', '1');
   return `/api/auth/google?${params}`;
 }
 
@@ -31,6 +39,10 @@ export const authApi = {
     api<AuthResponse>('/auth/verify-email', { ...pub, body: { token } }),
   resendVerification: (email: string) =>
     api('/auth/verify-email/resend', { ...pub, body: { email } }),
+  createGuest: (body: CreateGuestRequest) =>
+    api<AuthResponse>('/auth/guest', { ...pub, body }),
+  /** Connecté (invité) : sous /auth comme les autres réglages d'identifiants. */
+  claimGuest: (body: ClaimGuestRequest) => api('/auth/guest/claim', { body }),
   login: (body: LoginRequest) =>
     api<AuthResponse>('/auth/login', { ...pub, body }),
   refresh: () => api<AuthResponse>('/auth/refresh', { ...pub, method: 'POST' }),
@@ -52,6 +64,11 @@ export const authApi = {
     api('/auth/email/revert', { ...pub, body }),
   providers: () => api<AuthProviders>('/auth/providers', pub),
   me: () => api<AuthUser>('/me'),
+  updateDisplayName: (displayName: string) =>
+    api<AuthUser>('/me/display-name', {
+      method: 'PATCH',
+      body: { displayName },
+    }),
   updateLocale: (locale: Locale) =>
     api<AuthUser>('/me/locale', { method: 'PATCH', body: { locale } }),
 };

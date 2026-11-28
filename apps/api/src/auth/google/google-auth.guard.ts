@@ -10,6 +10,8 @@ import { AuthGuard, type AuthGuardAuthenticateOptions } from '@nestjs/passport';
 import { GoogleErrorCode, safeRedirectPath, toLocale } from '@watchlist/shared';
 import type { Request } from 'express';
 import type { Env } from '../../config.js';
+import { readRefreshCookie } from '../refresh-cookie.js';
+import { GoogleAuthService } from './google-auth.service.js';
 import type { GoogleLoginState } from './cookie-state.store.js';
 import type { GoogleProfile } from './google-profile.js';
 
@@ -18,6 +20,8 @@ export interface GoogleCallbackRequest extends Request {
   user?: GoogleProfile;
   authInfo?: { state?: GoogleLoginState };
   googleError?: GoogleErrorCode;
+  /** Départ avec `claim=1` : compte invité de ce navigateur à transformer. */
+  guestId?: string;
 }
 
 /** Routes Google en 404 tant que les identifiants OAuth ne sont pas configurés. */
@@ -45,8 +49,19 @@ export class GoogleEnabledGuard implements CanActivate {
 export class GoogleAuthGuard extends AuthGuard('google') {
   private readonly logger = new Logger(GoogleAuthGuard.name);
 
+  constructor(private readonly google: GoogleAuthService) {
+    super();
+  }
+
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<GoogleCallbackRequest>();
+    // Au départ seulement (le retour de Google n'a pas de `claim`). Le cookie
+    // de session part avec cette navigation interne au site (SameSite=Strict).
+    if (req.query.claim === '1' && req.query.code === undefined) {
+      const token = readRefreshCookie(req);
+      const guestId = token ? await this.google.guestOf(token) : null;
+      if (guestId) req.guestId = guestId;
+    }
     try {
       await super.canActivate(context);
     } catch (error) {
@@ -65,10 +80,11 @@ export class GoogleAuthGuard extends AuthGuard('google') {
   getAuthenticateOptions(
     context: ExecutionContext,
   ): AuthGuardAuthenticateOptions {
-    const req = context.switchToHttp().getRequest<Request>();
+    const req = context.switchToHttp().getRequest<GoogleCallbackRequest>();
     const state: GoogleLoginState = {
       next: safeRedirectPath(req.query.next),
       locale: toLocale(req.query.locale),
+      ...(req.guestId ? { guestId: req.guestId } : {}),
     };
     return {
       // Objet (et non chaîne) : Passport le confie au CookieStateStore. Les types

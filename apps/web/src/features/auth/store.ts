@@ -25,6 +25,8 @@ export const useAuthStore = defineStore('auth', () => {
   /** `unknown` tant que la session n'a pas été restaurée au démarrage. */
   const status = ref<'unknown' | 'authenticated' | 'anonymous'>('unknown');
   const isAuthenticated = computed(() => status.value === 'authenticated');
+  /** Compte invité : sans adresse, ses données ne tiennent qu'à cet appareil. */
+  const isGuest = computed(() => user.value?.guest ?? false);
 
   /** Moyens de connexion activés côté serveur (bouton Google). */
   const providers = ref<AuthProviders | null>(null);
@@ -95,6 +97,20 @@ export const useAuthStore = defineStore('auth', () => {
     applySession(await authApi.login(credentials));
   }
 
+  /** Compte invité en un clic (prénom facultatif), session ouverte. */
+  async function continueAsGuest(displayName?: string) {
+    applySession(
+      await authApi.createGuest({
+        locale: currentLocale.value,
+        ...(displayName ? { displayName } : {}),
+      }),
+    );
+  }
+
+  async function updateDisplayName(displayName: string) {
+    user.value = await authApi.updateDisplayName(displayName);
+  }
+
   async function logout() {
     try {
       await authApi.logout();
@@ -127,6 +143,9 @@ export const useAuthStore = defineStore('auth', () => {
     accessToken,
     status,
     isAuthenticated,
+    isGuest,
+    continueAsGuest,
+    updateDisplayName,
     init,
     refresh,
     reloadUser,

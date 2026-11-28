@@ -140,9 +140,10 @@ describe('Export et suppression du compte (e2e)', () => {
       expect(res.headers['cache-control']).toBe('no-store');
       expect(res.body).toMatchObject({
         format: 'canapact-export',
-        version: 5,
+        version: 6,
         account: {
           id: adrien.id,
+          guest: false,
           lastActiveAt: expect.any(String),
           inactivityWarnedAt: null,
           email: 'adrien@exemple.fr',
@@ -156,6 +157,7 @@ describe('Export et suppression du compte (e2e)', () => {
             id: groupId,
             name: 'Nous deux',
             role: 'OWNER',
+            personal: false,
             otherMembers: ['Camille'],
             playlist: null,
           },
@@ -434,6 +436,7 @@ describe('Export et suppression du compte (e2e)', () => {
         unverifiedAccounts: 1,
         inactivityWarnings: 0,
         inactiveAccounts: 0,
+        guestAccounts: 0,
       });
       expect(
         await t.prisma.refreshToken.findMany({ select: { tokenHash: true } }),

@@ -101,6 +101,7 @@ export class AccountService {
       account: {
         id: user.id,
         email: user.email,
+        guest: user.email === null,
         displayName: user.displayName,
         locale: toLocale(user.locale),
         emailVerifiedAt: isoOrNull(user.emailVerifiedAt),
@@ -132,6 +133,7 @@ export class AccountService {
         id: m.group.id,
         name: m.group.name,
         role: m.role,
+        personal: m.group.personal,
         joinedAt: iso(m.joinedAt),
         otherMembers: m.group.members.map((o) => o.user.displayName),
         playlist: m.playlist
@@ -192,6 +194,12 @@ export class AccountService {
     const userId = current.id;
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw accountNotFound();
+    // Compte invité : ni adresse ni mot de passe à redemander. L'appareil est
+    // sa seule clé ; la confirmation se fait à l'écran.
+    if (user.email === null) {
+      await this.erase(userId);
+      return;
+    }
     if (body.confirmEmail !== user.email) {
       throw new BadRequestException({
         code: AccountErrorCode.CONFIRMATION_MISMATCH,

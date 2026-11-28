@@ -19,7 +19,10 @@ export class EmailTokenService {
     ttlMs: number,
     passwordHash?: string,
     options: {
-      /** CHANGE_EMAIL / REVERT_EMAIL : adresse portée par le jeton. */
+      /**
+       * CHANGE_EMAIL / REVERT_EMAIL : adresse portée par le jeton.
+       * VERIFY_EMAIL : adresse d'un invité qui crée son compte.
+       */
       email?: string;
     } = {},
   ): Promise<string | null> {

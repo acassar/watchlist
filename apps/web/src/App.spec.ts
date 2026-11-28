@@ -40,16 +40,16 @@ describe('App', () => {
     expect(wrapper.text()).toContain('Je peux regarder seul');
   });
 
-  it('non connecté : renvoie vers la connexion en gardant la page demandée', async () => {
+  it('non connecté : renvoie vers l’accueil en gardant la page demandée', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(jsonResponse(401, { code: 'UNAUTHENTICATED' })),
     );
     const { wrapper, router } = await mountAt('/together');
 
-    expect(router.currentRoute.value.name).toBe('login');
+    expect(router.currentRoute.value.name).toBe('welcome');
     expect(router.currentRoute.value.query.redirect).toBe('/together');
-    expect(wrapper.text()).toContain('Bon retour sur le canapé');
+    expect(wrapper.text()).toContain('Continuer en invité');
     expect(wrapper.text()).not.toContain('Mon avis');
   });
 });

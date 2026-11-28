@@ -16,6 +16,7 @@ const nousDeux = {
   role: 'OWNER',
   memberCount: 2,
   activeTitleCount: 0,
+  personal: false,
 };
 const coloc = {
   id: 'g2',
@@ -23,6 +24,7 @@ const coloc = {
   role: 'MEMBER',
   memberCount: 3,
   activeTitleCount: 0,
+  personal: false,
 };
 
 async function settle() {
@@ -262,12 +264,13 @@ describe('groupes (écrans)', () => {
     expect(useGroupsStore().groups.map((g) => g.id)).toEqual(['g2']);
   });
 
-  it('lien d’invitation sans compte : le garde et propose de s’inscrire', async () => {
+  it('lien d’invitation sans compte : le garde et propose de rejoindre en invité', async () => {
     vi.stubGlobal('fetch', fetchByUrl({ '/api/auth/refresh': [anonymous] }));
     const { wrapper, router } = await mountAt('/join#token=secret');
 
     expect(router.currentRoute.value.hash).toBe('');
-    expect(wrapper.text()).toContain('Créez un compte ou connectez-vous');
+    expect(wrapper.text()).toContain('Rejoindre en invité');
+    expect(wrapper.text()).toContain('Se connecter');
     expect(localStorage.getItem('canapact.pendingInvite')).toContain('secret');
   });
 

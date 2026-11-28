@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   AuthErrorCode,
+  GUEST_INACTIVE_DAYS,
   emailSchema,
   isGoogleErrorCode,
   loginRequestSchema,
@@ -79,6 +80,21 @@ async function resend() {
       :text="$t('settings.deleted')"
       data-test="account-deleted"
     />
+    <!-- Invité qui se connecte à un compte existant : sa liste ne suit pas. -->
+    <v-alert
+      v-if="auth.isGuest"
+      type="info"
+      variant="tonal"
+      class="mb-4"
+      :text="$t('guest.loginWarning', { days: GUEST_INACTIVE_DAYS })"
+      data-test="guest-login-warning"
+    >
+      <template #append>
+        <v-btn variant="text" size="small" :to="{ name: 'claim' }">
+          {{ $t('guest.keepList') }}
+        </v-btn>
+      </template>
+    </v-alert>
     <v-alert
       v-if="googleError"
       type="warning"

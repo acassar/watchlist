@@ -14,7 +14,8 @@ export const GROUP_MAX_ACTIVE_INVITATIONS = 20;
 /**
  * Groupes par utilisateur, créés ou rejoints. Un seul pour l'instant : la
  * limite pourra monter si l'app prend et que la demande arrive. Ceux qui sont
- * déjà dans plusieurs groupes les gardent.
+ * déjà dans plusieurs groupes les gardent. La liste perso d'un invité
+ * (`personal`) n'en fait pas partie.
  */
 export const USER_MAX_GROUPS = 1;
 export const INVITATION_DEFAULT_TTL_DAYS = 7;
@@ -109,6 +110,12 @@ export interface GroupSummary {
   memberCount: number;
   /** Titres en cours (pas encore dans l'historique), sur GROUP_MAX_ACTIVE_TITLES. */
   activeTitleCount: number;
+  /**
+   * Liste perso d'un compte invité (groupe d'une seule personne). Elle ne
+   * compte pas dans USER_MAX_GROUPS ; la première invitation en fait un
+   * groupe comme les autres.
+   */
+  personal: boolean;
 }
 
 export interface GroupMember {
@@ -165,6 +172,8 @@ export const GroupErrorCode = {
   CANNOT_REMOVE_SELF: 'CANNOT_REMOVE_SELF',
   /** Déjà dans USER_MAX_GROUPS groupes. */
   TOO_MANY_GROUPS: 'TOO_MANY_GROUPS',
+  /** Un compte invité ne peut pas créer de groupe ni inviter dans sa liste perso. */
+  ACCOUNT_REQUIRED: 'ACCOUNT_REQUIRED',
 } as const;
 export type GroupErrorCode =
   (typeof GroupErrorCode)[keyof typeof GroupErrorCode];

@@ -101,7 +101,10 @@ export const EMAIL_CHANGE_WINDOW_DAYS = 30;
 /** Utilisateur tel que le voit le front. */
 export interface AuthUser {
   id: string;
-  email: string;
+  /** Null pour un compte invité (voir guest.ts). */
+  email: string | null;
+  /** Compte invité : sans adresse, supprimé après 30 jours sans visite. */
+  guest: boolean;
   displayName: string;
   emailVerified: boolean;
   /** Faux pour un compte créé avec Google sans mot de passe. */
@@ -164,6 +167,11 @@ export const GoogleErrorCode = {
   EMAIL_NOT_VERIFIED: 'google_email_not_verified',
   /** Le compte Canapact de cette adresse est déjà lié à un autre compte Google. */
   ACCOUNT_CONFLICT: 'google_account_conflict',
+  /**
+   * Invité qui crée son compte avec Google : ce compte Google (ou son adresse)
+   * a déjà un compte Canapact. La liste d'invité ne peut pas y être fusionnée.
+   */
+  GUEST_CONFLICT: 'google_guest_conflict',
   /** Tout le reste : lien expiré, état invalide, Google injoignable… */
   FAILED: 'google_failed',
 } as const;

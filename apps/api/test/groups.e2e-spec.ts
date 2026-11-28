@@ -91,6 +91,7 @@ describe('Groupes et invitations (e2e)', () => {
           role: 'OWNER',
           memberCount: 1,
           activeTitleCount: 0,
+          personal: false,
         },
       ]);
     });
@@ -208,6 +209,7 @@ describe('Groupes et invitations (e2e)', () => {
         role: 'MEMBER',
         memberCount: 2,
         activeTitleCount: 0,
+        personal: false,
       });
 
       const detail = await http()

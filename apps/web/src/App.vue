@@ -3,13 +3,16 @@ import {
   mdiAccount,
   mdiAccountCircleOutline,
   mdiAccountGroup,
+  mdiAccountMultiplePlusOutline,
   mdiCogOutline,
   mdiGestureSwipe,
   mdiHelpCircleOutline,
   mdiInformationOutline,
   mdiLogout,
   mdiPlus,
+  mdiShieldStarOutline,
 } from '@mdi/js';
+import { GUEST_INACTIVE_DAYS } from '@watchlist/shared';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '@/features/auth/store';
@@ -81,13 +84,23 @@ async function replayTutorial() {
   swipeTutorial.show();
 }
 
+/** Invité : se déconnecter, c'est perdre l'accès à sa liste. On prévient. */
+const guestLogoutOpen = ref(false);
+
+function askLogout() {
+  if (auth.isGuest) guestLogoutOpen.value = true;
+  else void logout();
+}
+
 async function logout() {
+  const wasGuest = auth.isGuest;
+  guestLogoutOpen.value = false;
   await auth.logout().catch(() => undefined);
   // Appareil partagé : une invitation ou un partage laissés de côté ne doivent
   // pas suivre le compte suivant.
   pendingInvite.clear();
   pendingShare.clear();
-  await router.replace({ name: 'login' });
+  await router.replace({ name: wasGuest ? 'welcome' : 'login' });
 }
 </script>
 
@@ -103,7 +116,22 @@ async function logout() {
           $t('app.title')
         }}</v-app-bar-title>
         <template v-if="auth.user" #append>
-          <GroupSwitcher />
+          <!--
+            Invité avec sa seule liste perso : « Rejoindre un groupe » à la
+            place du sélecteur (rejoindre, ou créer son compte pour en créer un).
+          -->
+          <v-btn
+            v-if="auth.isGuest && groups.onlyPersonal"
+            :to="{ name: 'join' }"
+            variant="outlined"
+            rounded="pill"
+            class="join-pill text-none"
+            :prepend-icon="mdiAccountMultiplePlusOutline"
+            data-test="guest-join"
+          >
+            {{ $t('guest.join') }}
+          </v-btn>
+          <GroupSwitcher v-else />
           <v-menu>
             <template #activator="{ props }">
               <v-btn
@@ -115,9 +143,17 @@ async function logout() {
             <v-list density="compact">
               <v-list-item
                 :title="auth.user.displayName"
-                :subtitle="auth.user.email"
+                :subtitle="auth.user.email ?? $t('guest.label')"
               />
               <v-divider />
+              <v-list-item
+                v-if="auth.isGuest"
+                :to="{ name: 'claim' }"
+                :prepend-icon="mdiShieldStarOutline"
+                :title="$t('guest.createAccount')"
+                base-color="primary"
+                data-test="menu-claim"
+              />
               <v-list-item
                 :to="{ name: 'settings' }"
                 :prepend-icon="mdiCogOutline"
@@ -139,7 +175,8 @@ async function logout() {
               <v-list-item
                 :prepend-icon="mdiLogout"
                 :title="$t('account.logout')"
-                @click="logout"
+                data-test="logout"
+                @click="askLogout"
               />
             </v-list>
           </v-menu>
@@ -162,6 +199,30 @@ async function logout() {
         />
         <AddTitleSheet v-model="adding" @added="(name) => (addedTo = name)" />
       </template>
+      <v-dialog v-model="guestLogoutOpen" max-width="420">
+        <v-card rounded="xl" data-test="guest-logout">
+          <v-card-title class="font-display text-title-large text-wrap">
+            {{ $t('guest.logout.title') }}
+          </v-card-title>
+          <v-card-text>
+            {{ $t('guest.logout.body', { days: GUEST_INACTIVE_DAYS }) }}
+          </v-card-text>
+          <v-card-actions class="flex-wrap justify-end">
+            <v-btn variant="text" color="error" @click="logout">
+              {{ $t('guest.logout.confirm') }}
+            </v-btn>
+            <v-btn
+              variant="flat"
+              color="primary"
+              rounded="pill"
+              :to="{ name: 'claim' }"
+              @click="guestLogoutOpen = false"
+            >
+              {{ $t('guest.createAccount') }}
+            </v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
       <v-snackbar
         v-model="addedSnackbar"
         :timeout="3000"
@@ -198,6 +259,11 @@ async function logout() {
 <style scoped>
 .brand {
   font-weight: 600;
+}
+.join-pill {
+  min-height: 44px;
+  border-color: rgba(var(--v-theme-on-surface), 0.16);
+  background: rgb(var(--v-theme-surface));
 }
 /* Au-dessus de la barre d'onglets (56 px), à portée de pouce. */
 .add-fab {

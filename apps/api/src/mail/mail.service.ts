@@ -24,7 +24,8 @@ import {
 } from './templates.js';
 
 interface Recipient {
-  email: string;
+  /** Null pour un compte invité : rien ne lui est envoyé. */
+  email: string | null;
   displayName: string;
   /** Langue de l'email (texte libre en base, ramené à fr/en). */
   locale: string;
@@ -127,7 +128,7 @@ export class MailService implements OnApplicationShutdown {
   /** Avis à l'ancienne adresse (`oldEmail`), avec le lien d'annulation. */
   sendEmailChanged(
     user: Recipient,
-    oldEmail: string,
+    oldEmail: string | null,
     newEmail: string,
     token: string,
   ) {
@@ -151,6 +152,8 @@ export class MailService implements OnApplicationShutdown {
     user: Recipient,
     deletionAt: Date,
   ): Promise<void> {
+    // Les comptes invités ne sont jamais prévenus (voir RetentionService).
+    if (!user.email) throw new Error('Compte sans adresse');
     if (!(await this.quota.tryConsume())) {
       throw new MailQuotaExceededError();
     }
@@ -182,6 +185,9 @@ export class MailService implements OnApplicationShutdown {
     user: Recipient,
     template: Omit<Parameters<MailTransport['send']>[0], 'to'>,
   ): Promise<void> {
+    // Compte invité : aucune adresse où écrire.
+    const email = user.email;
+    if (!email) return;
     // Réservation sur le quota attendue (une requête en base, comme les
     // autres branches de l'auth) ; seul l'appel au fournisseur part en fond.
     if (!(await this.quota.tryConsume())) {
@@ -191,7 +197,7 @@ export class MailService implements OnApplicationShutdown {
       return;
     }
     const sending = this.transport
-      .send({ to: { email: user.email, name: user.displayName }, ...template })
+      .send({ to: { email, name: user.displayName }, ...template })
       .catch((error: unknown) => {
         this.logger.error(
           `Échec d'envoi de « ${template.subject} »`,

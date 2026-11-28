@@ -13,6 +13,11 @@ export interface GoogleLoginState {
   next: string;
   /** Langue de l'écran de départ : celle du compte s'il est créé au retour. */
   locale: Locale;
+  /**
+   * Compte invité qui devient un compte Google (session de ce navigateur au
+   * départ). Signé avec le reste : impossible à choisir de l'extérieur.
+   */
+  guestId?: string;
 }
 
 interface StoredState extends GoogleLoginState {
@@ -68,6 +73,7 @@ export class CookieStateStore {
       verifier,
       next: state?.next ?? '/',
       locale: toLocale(state?.locale),
+      ...(state?.guestId ? { guestId: state.guestId } : {}),
       expiresAt: Date.now() + GOOGLE_STATE_TTL_MS,
     };
     req.res!.cookie(GOOGLE_STATE_COOKIE_NAME, this.seal(stored), {
@@ -94,6 +100,9 @@ export class CookieStateStore {
     callback(null, stored.verifier, {
       next: stored.next,
       locale: toLocale(stored.locale),
+      ...(typeof stored.guestId === 'string'
+        ? { guestId: stored.guestId }
+        : {}),
     });
   }
 

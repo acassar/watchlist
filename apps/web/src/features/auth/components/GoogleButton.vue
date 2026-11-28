@@ -6,12 +6,16 @@ import { safeRedirect } from '../redirect';
 import { useAuthStore } from '../store';
 
 /** Bouton « Continuer avec Google », affiché seulement si le serveur l'a configuré. */
-const props = defineProps<{ next?: unknown }>();
+const props = defineProps<{
+  next?: unknown;
+  /** Compte invité qui devient un compte Google, en gardant ses données. */
+  claim?: boolean;
+}>();
 
 const auth = useAuthStore();
 const leaving = ref(false);
 const href = computed(() =>
-  googleLoginUrl(safeRedirect(props.next), currentLocale.value),
+  googleLoginUrl(safeRedirect(props.next), currentLocale.value, props.claim),
 );
 
 onMounted(() => {

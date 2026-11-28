@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import {
+  displayNameSchema,
   invitationCodeSchema,
   type InvitationPreview,
   type InvitationRequest,
 } from '@watchlist/shared';
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiRequestError } from '@/api/http';
 import { useAuthStore } from '@/features/auth/store';
@@ -14,6 +15,7 @@ import {
   zodRule,
 } from '@/features/auth/validation';
 import AuthLayout from '@/features/auth/components/AuthLayout.vue';
+import { isDefaultGuestName } from '@/features/guest/storage';
 import { groupsApi } from '../api';
 import { pendingInvite } from '../storage';
 import { useGroupsStore } from '../store';
@@ -31,6 +33,19 @@ const loading = ref(false);
 /** Vérification d'un lien à l'ouverture de la page. */
 const checkingLink = ref(false);
 const error = ref<string | null>(null);
+/** Prénom vu par les autres membres : demandé à qui rejoint en invité. */
+const displayName = ref('');
+const nameRule = zodRule(displayNameSchema);
+/** Prénom facultatif (invité déjà connecté) : vide = on garde « Invité ». */
+const optionalName = (value: string) => !value.trim() || nameRule(value);
+/** Lien d'invitation ouvert sans compte : pas besoin de code. */
+const linkToken = ref<string | null>(null);
+/** Invité qui n'a pas encore choisi de prénom (« Invité »). */
+const needsName = computed(
+  () =>
+    !auth.isAuthenticated ||
+    (auth.isGuest && isDefaultGuestName(auth.user?.displayName ?? '')),
+);
 
 function fail(e: unknown) {
   error.value = apiErrorMessage(e);
@@ -65,11 +80,37 @@ async function openGroup(groupId: string) {
   groups.select(groupId);
 }
 
+/**
+ * Sans compte : un compte invité est créé avec ce prénom, puis on rejoint
+ * tout de suite (par le lien ou le code). Il garde sa liste perso.
+ */
+async function joinAsGuest(event: Promise<{ valid: boolean }>) {
+  if (!(await event).valid) return;
+  const request: InvitationRequest = linkToken.value
+    ? { token: linkToken.value }
+    : { code: invitationCodeSchema.parse(code.value) };
+  loading.value = true;
+  error.value = null;
+  try {
+    await auth.continueAsGuest(displayNameSchema.parse(displayName.value));
+  } catch (e) {
+    error.value = apiErrorMessage(e);
+    loading.value = false;
+    return;
+  }
+  lookup.value = request;
+  await accept();
+}
+
 async function accept() {
   if (!lookup.value) return;
   loading.value = true;
   error.value = null;
   try {
+    // Invité sans prénom choisi : celui qu'il vient de taper.
+    if (auth.isGuest && displayName.value.trim() && needsName.value) {
+      await auth.updateDisplayName(displayNameSchema.parse(displayName.value));
+    }
     const group = await groupsApi.acceptInvitation(lookup.value);
     groups.joined(group);
     await openGroup(group.id);
@@ -96,6 +137,7 @@ onMounted(async () => {
   // Pour savoir d'avance si la limite d'un groupe est atteinte.
   if (auth.isAuthenticated && groups.status === 'idle') void groups.load();
   const token = fromLink ?? pendingInvite.get();
+  if (!auth.isAuthenticated) linkToken.value = token;
   if (token && auth.isAuthenticated) {
     checkingLink.value = true;
     await loadPreview({ token });
@@ -106,28 +148,86 @@ onMounted(async () => {
 
 <template>
   <AuthLayout :title="$t('groups.join.title')">
-    <!-- Pas connecté : le lien est gardé de côté le temps de se connecter. -->
+    <!--
+      Pas connecté : on rejoint en invité (prénom, et code s'il n'y a pas de
+      lien), ou avec son compte. Le lien est gardé de côté le temps de se
+      connecter.
+    -->
     <template v-if="!auth.isAuthenticated">
-      <p class="mb-6">{{ $t('groups.join.needAccount') }}</p>
-      <v-btn
-        :to="{ name: 'register' }"
-        color="primary"
-        size="large"
-        rounded="pill"
-        block
-        class="mb-3"
+      <p class="mb-4">
+        {{
+          linkToken
+            ? $t('groups.join.guestLinkBody')
+            : $t('groups.join.guestCodeBody')
+        }}
+      </p>
+      <v-form
+        validate-on="submit lazy"
+        data-test="join-as-guest"
+        @submit.prevent="joinAsGuest"
       >
-        {{ $t('auth.login.register') }}
-      </v-btn>
-      <v-btn
-        :to="{ name: 'login', query: { redirect: '/join' } }"
-        variant="outlined"
-        size="large"
-        rounded="pill"
-        block
-      >
-        {{ $t('auth.login.submit') }}
-      </v-btn>
+        <v-text-field
+          v-model="displayName"
+          :label="$t('groups.join.yourName')"
+          :hint="$t('auth.displayNameHint')"
+          :rules="[zodRule(displayNameSchema)]"
+          autocomplete="nickname"
+          variant="outlined"
+          class="mb-2"
+        />
+        <v-text-field
+          v-if="!linkToken"
+          v-model="code"
+          :label="$t('groups.join.code')"
+          :rules="[zodRule(invitationCodeSchema)]"
+          placeholder="ABCD-EFGH"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+          maxlength="12"
+          variant="outlined"
+          class="code-input mb-2"
+        />
+        <v-alert
+          v-if="error"
+          type="error"
+          variant="tonal"
+          class="mb-4"
+          :text="error"
+        />
+        <v-btn
+          type="submit"
+          color="primary"
+          size="large"
+          rounded="pill"
+          block
+          class="mb-4"
+          :loading="loading"
+        >
+          {{ $t('groups.join.asGuest') }}
+        </v-btn>
+      </v-form>
+      <p class="text-body-medium text-medium-emphasis text-center mb-2">
+        {{ $t('groups.join.haveAccount') }}
+      </p>
+      <div class="d-flex ga-2">
+        <v-btn
+          :to="{ name: 'login', query: { redirect: '/join' } }"
+          variant="outlined"
+          rounded="pill"
+          class="flex-1-1 text-none"
+        >
+          {{ $t('auth.login.submit') }}
+        </v-btn>
+        <v-btn
+          :to="{ name: 'register' }"
+          variant="outlined"
+          rounded="pill"
+          class="flex-1-1 text-none"
+        >
+          {{ $t('auth.login.register') }}
+        </v-btn>
+      </div>
     </template>
 
     <template v-else-if="preview">
@@ -180,6 +280,17 @@ onMounted(async () => {
         </v-btn>
       </template>
       <template v-else>
+        <v-text-field
+          v-if="needsName"
+          v-model="displayName"
+          :label="$t('groups.join.yourName')"
+          :hint="$t('groups.join.yourNameHint')"
+          persistent-hint
+          :rules="[optionalName]"
+          autocomplete="nickname"
+          variant="outlined"
+          class="mb-4"
+        />
         <v-btn
           color="primary"
           size="large"
@@ -234,6 +345,24 @@ onMounted(async () => {
           {{ $t('groups.join.submitCode') }}
         </v-btn>
       </v-form>
+      <!-- Invité : créer un groupe demande un compte, sans perdre sa liste. -->
+      <div v-if="auth.isGuest" class="mt-6" data-test="join-claim">
+        <v-divider class="mb-4" />
+        <p class="text-title-small mb-1">{{ $t('groups.join.createTitle') }}</p>
+        <p class="text-body-medium text-medium-emphasis mb-3">
+          {{ $t('groups.join.createBody') }}
+        </p>
+        <v-btn
+          :to="{ name: 'claim' }"
+          variant="tonal"
+          color="primary"
+          rounded="pill"
+          block
+          class="text-none"
+        >
+          {{ $t('guest.createAccount') }}
+        </v-btn>
+      </div>
     </template>
 
     <template #footer>

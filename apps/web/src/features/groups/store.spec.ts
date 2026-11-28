@@ -9,6 +9,7 @@ const nousDeux = {
   role: 'OWNER',
   memberCount: 2,
   activeTitleCount: 0,
+  personal: false,
 };
 const coloc = {
   id: 'g2',
@@ -16,6 +17,7 @@ const coloc = {
   role: 'MEMBER',
   memberCount: 3,
   activeTitleCount: 0,
+  personal: false,
 };
 
 describe('store des groupes', () => {

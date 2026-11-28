@@ -30,7 +30,8 @@ export function jsonResponse(status: number, body?: unknown) {
 
 export const fakeUser = {
   id: 'u1',
-  email: 'adrien@exemple.fr',
+  email: 'adrien@exemple.fr' as string | null,
+  guest: false,
   displayName: 'Adrien',
   emailVerified: true,
   hasPassword: true,

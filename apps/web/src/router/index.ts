@@ -12,8 +12,13 @@ declare module 'vue-router' {
   interface RouteMeta {
     /** Accessible sans être connecté. */
     public?: boolean;
-    /** Réservé aux visiteurs non connectés (connexion, inscription). */
+    /**
+     * Réservé aux visiteurs non connectés (connexion, inscription). Un compte
+     * invité y a accès quand `allowGuestAccount` : se connecter à un compte
+     * existant, voir « vérifiez vos emails » après avoir créé le sien.
+     */
     guestOnly?: boolean;
+    allowGuestAccount?: boolean;
     /** `auth` : écran plein, sans barre d'onglets. */
     layout?: 'auth';
     /**
@@ -74,7 +79,7 @@ export const routes: RouteRecordRaw[] = [
       if (title === undefined && text === undefined && url === undefined) {
         // Lien mis de côté : il faut un compte pour l'ajouter.
         if (!useAuthStore().isAuthenticated && !to.query.empty) {
-          return { name: 'login', query: { redirect: '/share' } };
+          return { name: 'welcome', query: { redirect: '/share' } };
         }
         return true;
       }
@@ -146,10 +151,26 @@ export const routes: RouteRecordRaw[] = [
     meta: legalPage,
   },
   {
+    // Premier écran sans compte : continuer en invité, rejoindre un groupe,
+    // se connecter ou s'inscrire.
+    path: '/welcome',
+    name: 'welcome',
+    component: () => import('@/features/guest/pages/WelcomePage.vue'),
+    meta: guestPage,
+  },
+  {
+    // Compte invité qui devient un vrai compte, sans perdre ses données.
+    path: '/save',
+    name: 'claim',
+    component: () => import('@/features/guest/pages/ClaimAccountPage.vue'),
+    meta: { layout: 'auth' },
+    beforeEnter: () => (useAuthStore().isGuest ? true : '/'),
+  },
+  {
     path: '/login',
     name: 'login',
     component: () => import('@/features/auth/pages/LoginPage.vue'),
-    meta: guestPage,
+    meta: { ...guestPage, allowGuestAccount: true },
   },
   {
     path: '/register',
@@ -161,7 +182,7 @@ export const routes: RouteRecordRaw[] = [
     path: '/check-email',
     name: 'check-email',
     component: () => import('@/features/auth/pages/CheckEmailPage.vue'),
-    meta: guestPage,
+    meta: { ...guestPage, allowGuestAccount: true },
   },
   {
     path: '/forgot-password',
@@ -213,9 +234,17 @@ export function installAuthGuard(router: Router) {
     await auth.init();
 
     if (!to.meta.public && !auth.isAuthenticated) {
-      return { name: 'login', query: { redirect: to.fullPath } };
+      return {
+        name: 'welcome',
+        query: to.fullPath === '/' ? {} : { redirect: to.fullPath },
+      };
     }
-    if (to.meta.guestOnly && auth.isAuthenticated) return '/';
+    if (to.meta.guestOnly && auth.isAuthenticated) {
+      // Compte invité qui veut s'inscrire : il crée son compte en gardant
+      // ses données.
+      if (auth.isGuest && to.name === 'register') return { name: 'claim' };
+      if (!(auth.isGuest && to.meta.allowGuestAccount)) return '/';
+    }
     if (to.meta.legal) return true;
     // Invitation ouverte avant de se connecter : on y revient une fois connecté.
     if (

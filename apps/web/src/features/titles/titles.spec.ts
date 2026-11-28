@@ -15,6 +15,7 @@ const nousDeux = {
   role: 'OWNER',
   memberCount: 2,
   activeTitleCount: 0,
+  personal: false,
 };
 const LINK = 'https://youtu.be/dQw4w9WgXcQ?si=partage';
 const resolveUrl = (url: string) =>

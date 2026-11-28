@@ -13,8 +13,8 @@ const GOOGLE_PRIVACY = 'https://policies.google.com/privacy';
       Ces conditions encadrent l'utilisation de Canapact, édité par
       <LegalValue :value="publisher.name" /> (voir les
       <router-link :to="{ name: 'legal-notice' }">mentions légales</router-link
-      >). Créer un compte, y compris avec Google, vaut acceptation de ces
-      conditions.
+      >). Créer un compte, y compris avec Google ou en invité, vaut acceptation
+      de ces conditions.
     </p>
 
     <h2>1. Le service</h2>
@@ -46,6 +46,12 @@ const GOOGLE_PRIVACY = 'https://policies.google.com/privacy';
         Vous donnez une adresse email valide qui est la vôtre, et vous gardez
         votre mot de passe pour vous. Vous êtes responsable de ce qui est fait
         depuis votre compte.
+      </li>
+      <li>
+        En invité, votre compte n'a ni adresse ni mot de passe : il ne tient
+        qu'à l'appareil où vous l'avez ouvert. Il peut rejoindre un groupe, pas
+        en créer. Sans visite pendant 30 jours, il est supprimé. Vous pouvez à
+        tout moment en faire un compte complet, sans perdre vos données.
       </li>
       <li>
         Vous pouvez supprimer votre compte à tout moment depuis les réglages. Ce

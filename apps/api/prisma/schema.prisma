@@ -13,8 +13,10 @@ datasource db {
 
 model User {
   id                 String    @id @default(uuid()) @db.Uuid
-  /// Toujours en minuscules (normalisé par le schéma Zod partagé).
-  email              String    @unique
+  /// Toujours en minuscules (normalisé par le schéma Zod partagé). Null pour
+  /// un compte invité : créé en un clic, il reçoit une adresse s'il devient un
+  /// vrai compte.
+  email              String?   @unique
   /// Null pour un compte créé uniquement via Google (étape 3).
   passwordHash       String?   @map("password_hash")
   googleId           String?   @unique @map("google_id")
@@ -26,7 +28,8 @@ model User {
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   /// Dernière ouverture ou reprise de session (connexion, rafraîchissement du
-  /// jeton). Au bout de 3 ans sans activité, le compte est supprimé.
+  /// jeton). Au bout de 3 ans sans activité, le compte est supprimé (30 jours
+  /// pour un compte invité).
   lastActiveAt       DateTime  @default(now()) @map("last_active_at") @db.Timestamptz(3)
   /// Email de prévenance de suppression pour inactivité envoyé. Remis à null
   /// dès que la personne revient.
@@ -142,6 +145,10 @@ model Group {
   playlistsSyncedAt DateTime? @map("playlists_synced_at") @db.Timestamptz(3)
   /// Vidéos des playlists qui attendaient une place (liste pleine) à cette synchro.
   playlistsWaiting  Int       @default(0) @map("playlists_waiting")
+  /// Liste perso créée avec un compte invité : une seule personne, ne compte
+  /// pas dans la limite de groupes. La première invitation (compte complet
+  /// seulement) en fait un groupe comme les autres.
+  personal          Boolean   @default(false)
 
   members      GroupMember[]
   invitations  Invitation[]
