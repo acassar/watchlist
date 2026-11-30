@@ -49,6 +49,23 @@ describe('titres', () => {
     ).toBe(false);
   });
 
+  it('accepte un titre libre seul, ou un lien avec un titre', () => {
+    expect(addTitleRequestSchema.parse({ title: '  Le   Parrain ' })).toEqual({
+      title: 'Le Parrain',
+      status: 'OK_ALONE',
+    });
+    expect(
+      addTitleRequestSchema.parse({
+        url: 'https://exemple.fr/a',
+        title: 'A',
+      }),
+    ).toEqual({ url: 'https://exemple.fr/a', title: 'A', status: 'OK_ALONE' });
+    const none = addTitleRequestSchema.safeParse({});
+    expect(none.error?.issues[0]?.message).toBe('validation.required');
+    const long = addTitleRequestSchema.safeParse({ title: 'x'.repeat(201) });
+    expect(long.error?.issues[0]?.message).toBe('validation.titleTooLong');
+  });
+
   it('formate une durée', () => {
     expect(formatDuration(5)).toBe('0:05');
     expect(formatDuration(245)).toBe('4:05');

@@ -203,7 +203,10 @@ model Invitation {
 enum MediaSource {
   YOUTUBE
   TMDB
+  /// Titre libre, sans lien.
   MANUAL
+  /// Lien vers un site sans traitement particulier (métadonnées Open Graph).
+  LINK
 
   @@map("media_source")
 }
@@ -219,11 +222,15 @@ enum WatchStatus {
 
 /// Cache des métadonnées d'un titre, partagé entre groupes : une vidéo n'est
 /// résolue qu'une fois. Rafraîchi après 30 jours (règles de l'API YouTube).
+/// Exception : un titre libre (MANUAL) ou un simple lien (LINK) a sa propre
+/// entrée par titre de groupe (titre saisi par ses membres, external_id
+/// aléatoire), jamais rafraîchie, supprimée quand plus aucune liste ne l'a.
 model MediaItem {
   id           String      @id @default(uuid()) @db.Uuid
   source       MediaSource
   externalId   String      @map("external_id")
-  url          String
+  /// Null pour un titre libre.
+  url          String?
   title        String
   /// Hotlink chez le service (décision D6) : aucune image stockée chez nous.
   thumbnailUrl String?     @map("thumbnail_url")

@@ -6,7 +6,11 @@ import {
 import { TitleErrorCode, type MediaInfo } from '@watchlist/shared';
 import type { MediaItem } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { MediaNotFoundError, MediaUnavailableError } from './media-source.js';
+import {
+  MediaNotFoundError,
+  MediaUnavailableError,
+  type MediaSource,
+} from './media-source.js';
 import { MediaSourceRegistry } from './media-source.registry.js';
 
 const DAY_MS = 24 * 3600 * 1000;
@@ -42,6 +46,13 @@ export function toMediaInfo(item: MediaItem): MediaInfo {
   };
 }
 
+/** Résultat de la lecture d'un lien, avant l'ajout à un groupe. */
+export type ResolvedMedia =
+  /** Service partagé (YouTube) : entrée du cache, commune à tous les groupes. */
+  | { shared: true; item: MediaItem }
+  /** Simple lien : métadonnées lues, l'entrée sera créée avec le titre du groupe. */
+  | { shared: false; info: MediaInfo };
+
 /**
  * Résout une URL en titre, avec le cache partagé `media_items` : une vidéo
  * ajoutée par plusieurs groupes (ou prévisualisée puis ajoutée) n'est
@@ -54,8 +65,17 @@ export class MediaService {
     private readonly registry: MediaSourceRegistry,
   ) {}
 
-  async resolve(url: string): Promise<MediaItem> {
+  /** Aperçu d'un lien, sans rien enregistrer pour un simple lien. */
+  async preview(url: string): Promise<MediaInfo> {
+    const resolved = await this.resolve(url);
+    return resolved.shared ? toMediaInfo(resolved.item) : resolved.info;
+  }
+
+  async resolve(url: string): Promise<ResolvedMedia> {
     const source = this.registry.find(url);
+    if (!source.shared) {
+      return { shared: false, info: await this.fetchInfo(source, url) };
+    }
     const externalId = source.extractId(url)!;
     const cached = await this.prisma.mediaItem.findUnique({
       where: { source_externalId: { source: source.type, externalId } },
@@ -67,12 +87,34 @@ export class MediaService {
       !cached.unavailable &&
       Date.now() - cached.fetchedAt.getTime() < MEDIA_CACHE_MAX_AGE_MS
     ) {
-      return cached;
+      return { shared: true, item: cached };
     }
 
-    let info: MediaInfo;
+    const info = await this.fetchInfo(source, url);
+    const data = {
+      url: info.url,
+      title: info.title,
+      thumbnailUrl: info.thumbnailUrl,
+      author: info.author,
+      durationSec: info.durationSec,
+      unavailable: false,
+      fetchedAt: new Date(),
+    };
+    // Upsert natif (INSERT … ON CONFLICT) : deux ajouts simultanés de la même vidéo ne se gênent pas.
+    const item = await this.prisma.mediaItem.upsert({
+      where: { source_externalId: { source: info.source, externalId } },
+      create: { source: info.source, externalId, ...data },
+      update: data,
+    });
+    return { shared: true, item };
+  }
+
+  private async fetchInfo(
+    source: MediaSource,
+    url: string,
+  ): Promise<MediaInfo> {
     try {
-      info = await source.resolve(url);
+      return await source.resolve(url);
     } catch (error) {
       if (error instanceof MediaNotFoundError) {
         throw notFound();
@@ -85,21 +127,5 @@ export class MediaService {
       }
       throw error;
     }
-
-    const data = {
-      url: info.url,
-      title: info.title,
-      thumbnailUrl: info.thumbnailUrl,
-      author: info.author,
-      durationSec: info.durationSec,
-      unavailable: false,
-      fetchedAt: new Date(),
-    };
-    // Upsert natif (INSERT … ON CONFLICT) : deux ajouts simultanés de la même vidéo ne se gênent pas.
-    return this.prisma.mediaItem.upsert({
-      where: { source_externalId: { source: info.source, externalId } },
-      create: { source: info.source, externalId, ...data },
-      update: data,
-    });
   }
 }

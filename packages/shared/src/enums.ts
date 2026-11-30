@@ -16,7 +16,10 @@ export type MemberStatus = WatchStatus | 'PENDING';
 export const MediaSourceType = {
   YOUTUBE: 'YOUTUBE',
   TMDB: 'TMDB',
+  /** Titre libre, sans lien. */
   MANUAL: 'MANUAL',
+  /** Lien vers un site que Canapact ne connaît pas en particulier. */
+  LINK: 'LINK',
 } as const;
 export type MediaSourceType =
   (typeof MediaSourceType)[keyof typeof MediaSourceType];

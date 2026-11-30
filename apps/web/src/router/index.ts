@@ -85,7 +85,10 @@ export const routes: RouteRecordRaw[] = [
         return true;
       }
       const field = (v: unknown) => (typeof v === 'string' ? v : null);
-      const link = findSharedLink([field(url), field(text), field(title)]);
+      // Sans lien, le texte partagé devient un titre libre (modifiable).
+      const link =
+        findSharedLink([field(url), field(text), field(title)]) ??
+        (field(text)?.trim() || field(title)?.trim() || null);
       if (link) pendingShare.set(link);
       else pendingShare.clear();
       // Le partage ne reste ni dans la barre d'adresse ni dans l'historique.

@@ -47,14 +47,17 @@ export class TitlesController {
     return this.titles.history(m.groupId, m.userId);
   }
 
-  /** N'importe quel membre peut ajouter. Débit limité : résout le lien chez YouTube. */
+  /**
+   * N'importe quel membre peut ajouter un lien ou un titre libre. Débit
+   * limité : un lien est lu chez YouTube ou sur le site.
+   */
   @Post()
   @UseGuards(MediaThrottlerGuard)
   add(
     @CurrentMembership() m: Membership,
     @Body(new ZodValidationPipe(addTitleRequestSchema)) body: AddTitleBody,
   ): Promise<GroupTitle> {
-    return this.titles.add(m.groupId, m.userId, body.url, body.status);
+    return this.titles.add(m.groupId, m.userId, body, body.status);
   }
 
   @Put(':titleId/status')

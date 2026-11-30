@@ -160,7 +160,7 @@ describe('partage Android et page d’ajout', () => {
     expect(pendingShare.get()).toBe(LINK);
   });
 
-  it('partage sans lien : le dit et propose de coller un lien', async () => {
+  it('partage sans texte : le dit et propose de coller un lien', async () => {
     vi.stubGlobal(
       'fetch',
       fetchByUrl({
@@ -168,12 +168,26 @@ describe('partage Android et page d’ajout', () => {
         '/api/groups': [[200, []]],
       }),
     );
-    await mountAt('/share?text=Juste%20du%20texte');
+    await mountAt('/share?text=%20%20');
 
     expect(el('[data-test="share-empty"]').textContent).toContain(
-      'Aucun lien dans ce partage',
+      'Rien à ajouter dans ce partage',
     );
     expect(pendingShare.get()).toBeNull();
+  });
+
+  it('partage d’un texte sans lien : devient un titre libre', async () => {
+    vi.stubGlobal(
+      'fetch',
+      fetchByUrl({
+        '/api/auth/refresh': [session],
+        '/api/groups': [[200, []]],
+      }),
+    );
+    await mountAt('/share?text=%20Dune%20');
+
+    expect(pendingShare.get()).toBe('Dune');
+    expect(document.querySelector('[data-test="share-empty"]')).toBeNull();
   });
 
   it('fermer abandonne le partage', async () => {

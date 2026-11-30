@@ -14,8 +14,8 @@
     "pending": "En attente de votre avis",
     "aloneHint": "Tout le monde a dit « sans moi, ok » ou n'est pas intéressé : foncez.",
     "togetherHint": "Quelqu'un veut le voir avec vous. Promis, on attend.",
-    "aloneEmpty": "Rien à regarder seul pour l'instant. Appuyez sur « + » pour ajouter une vidéo.",
-    "togetherEmpty": "Rien à regarder ensemble pour l'instant. Appuyez sur « + » pour ajouter une vidéo.",
+    "aloneEmpty": "Rien à regarder seul pour l'instant. Appuyez sur « + » pour ajouter un titre.",
+    "togetherEmpty": "Rien à regarder ensemble pour l'instant. Appuyez sur « + » pour ajouter un titre.",
     "waiting": "En attente des autres",
     "waitingHint": "Vous avez dit « sans moi, ok », mais quelqu'un n'a pas encore répondu.",
     "pendingCount": "Aucun titre n'attend votre avis | 1 titre attend votre avis | {n} titres attendent votre avis",
@@ -117,7 +117,8 @@
     "groupNameTooLong": "50 caractères maximum.",
     "invitationCode": "Un code fait 8 caractères, lettres et chiffres.",
     "mediaUrl": "Collez un lien (il commence par https://).",
-    "dateInFuture": "Cette date est dans le futur."
+    "dateInFuture": "Cette date est dans le futur.",
+    "titleTooLong": "200 caractères au maximum."
   },
   "errors": {
     "INVALID_CREDENTIALS": "Email ou mot de passe incorrect.",
@@ -136,7 +137,7 @@
     "CANNOT_REMOVE_SELF": "Pour partir, utilisez « Quitter le groupe ».",
     "NOT_FOUND": "Introuvable.",
     "UNKNOWN": "Oups, quelque chose s'est mal passé. Réessayez dans un instant.",
-    "UNSUPPORTED_URL": "Ce lien n'est pas pris en charge. Pour l'instant, Canapact lit les liens YouTube.",
+    "UNSUPPORTED_URL": "Ce lien n'est pas pris en charge.",
     "MEDIA_NOT_FOUND": "Vidéo introuvable : elle est peut-être privée ou supprimée.",
     "MEDIA_UNAVAILABLE": "YouTube ne répond pas. Réessayez dans un instant.",
     "TITLE_ALREADY_IN_GROUP": "Déjà dans la liste du groupe !",
@@ -273,7 +274,7 @@
     "unavailable": "Vidéo indisponible",
     "addButton": "Ajouter un titre",
     "added": "Ajouté à « {name} »",
-    "empty": "Rien ici pour l'instant. Appuyez sur « + » pour ajouter une vidéo.",
+    "empty": "Rien ici pour l'instant. Appuyez sur « + » pour ajouter un titre.",
     "loadError": "Impossible de charger la liste. Vérifiez votre connexion.",
     "status": {
       "OK_ALONE": "Sans moi, ok",
@@ -290,13 +291,18 @@
       "title": "Ajouter un titre",
       "inGroup": "Dans « {name} »",
       "paste": "Coller le lien",
-      "link": "Lien YouTube",
-      "placeholder": "https://youtu.be/…",
+      "link": "Lien ou titre",
+      "placeholder": "https://… ou « Dune »",
       "preview": "Aperçu",
-      "noLink": "Collez un lien YouTube (il commence par https://).",
+      "noLink": "Collez un lien ou tapez un titre.",
       "clipboardDenied": "Impossible de lire le presse-papiers. Collez le lien dans le champ.",
       "yourStatus": "Et vous ?",
-      "submit": "Ajouter"
+      "submit": "Ajouter",
+      "hint": "Un lien YouTube ou de n'importe quel site, ou simplement un titre.",
+      "freeTitle": "Titre libre",
+      "titleLabel": "Titre",
+      "titlePlaceholder": "Comment l'appeler dans la liste ?",
+      "titleMissing": "La page n'a pas donné de titre : tapez-le."
     },
     "open": "Ouvrir « {title} » sur YouTube",
     "watchOnYoutube": "Voir sur YouTube",
@@ -324,7 +330,9 @@
       "watchedAlone": "Vu ! Il sort de vos listes.",
       "watchedTogether": "Vu ensemble, bravo ! Il sort des listes du groupe.",
       "backInList": "C'est revenu dans les listes."
-    }
+    },
+    "openLink": "Ouvrir « {title} »",
+    "watchOnSite": "Ouvrir le lien"
   },
   "history": {
     "link": "Déjà vus et écartés",
@@ -359,19 +367,19 @@
     "changeGroup": "Changer",
     "loadError": "Impossible de charger vos groupes. Vérifiez votre connexion.",
     "empty": {
-      "title": "Aucun lien dans ce partage",
-      "body": "Partagez une vidéo depuis l'app YouTube, ou collez son lien.",
+      "title": "Rien à ajouter dans ce partage",
+      "body": "Partagez une vidéo ou un lien depuis n'importe quelle app, ou collez-le ici.",
       "paste": "Coller un lien"
     },
     "noGroup": {
       "title": "Il vous faut un groupe",
-      "body": "Créez un groupe ou rejoignez celui de votre moitié : la vidéo vous attend, on l'ajoute juste après."
+      "body": "Créez un groupe ou rejoignez celui de votre moitié : le titre vous attend, on l'ajoute juste après."
     },
     "done": {
       "title": "Ajouté à « {name} » !",
-      "body": "Promis, on vous attend. Vous pouvez retourner sur YouTube.",
+      "body": "Promis, on vous attend. Vous pouvez retourner à votre app.",
       "openList": "Voir la liste",
-      "another": "Ajouter une autre vidéo"
+      "another": "Ajouter un autre titre"
     }
   },
   "legal": {

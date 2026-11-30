@@ -140,7 +140,7 @@ describe('Export et suppression du compte (e2e)', () => {
       expect(res.headers['cache-control']).toBe('no-store');
       expect(res.body).toMatchObject({
         format: 'canapact-export',
-        version: 6,
+        version: 7,
         account: {
           id: adrien.id,
           guest: false,

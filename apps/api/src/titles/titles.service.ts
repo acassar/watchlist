@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   ConflictException,
   Injectable,
@@ -6,6 +7,7 @@ import {
 import {
   ACTIVE_VIEWS,
   GROUP_MAX_TITLES,
+  MediaSourceType,
   TitleErrorCode,
   titleViewFor,
   WatchStatus,
@@ -276,20 +278,52 @@ export class TitlesService {
   }
 
   /**
-   * Ajoute un titre au groupe avec l'avis de celui qui l'ajoute.
-   * La résolution (appel réseau) se fait avant la transaction, pour ne pas
-   * garder le verrou du groupe pendant l'appel à YouTube.
+   * Ajoute un titre au groupe avec l'avis de celui qui l'ajoute : un lien
+   * (`url`, avec un titre corrigé facultatif pour un simple lien) ou un titre
+   * libre (`title` seul). La lecture du lien (appel réseau) se fait avant la
+   * transaction, pour ne pas garder le verrou du groupe pendant l'appel.
    */
   async add(
     groupId: string,
     userId: string,
-    url: string,
+    input: { url?: string; title?: string },
     status: WatchStatus,
   ): Promise<GroupTitle> {
     // Liste pleine : on refuse avant d'interroger YouTube (attente et quota
     // épargnés). Le contrôle est refait sous verrou pour les ajouts simultanés.
     await assertActiveRoom(this.prisma, groupId);
-    const mediaItem = await this.media.resolve(url);
+
+    // Titre partagé (YouTube) : l'entrée du cache. Sinon, l'entrée propre à ce
+    // titre, créée avec lui dans la transaction.
+    let sharedItemId: string | null = null;
+    let own: Prisma.MediaItemCreateInput | null = null;
+    if (input.url) {
+      const resolved = await this.media.resolve(input.url);
+      if (resolved.shared) {
+        sharedItemId = resolved.item.id;
+      } else {
+        const { info } = resolved;
+        own = {
+          source: info.source,
+          externalId: randomUUID(),
+          url: info.url,
+          // Titre choisi par la personne, sinon celui de la page, sinon le site.
+          title: input.title ?? (info.title || info.author || info.url!),
+          thumbnailUrl: info.thumbnailUrl,
+          author: info.author,
+          durationSec: info.durationSec,
+          fetchedAt: new Date(),
+        };
+      }
+    } else {
+      own = {
+        source: MediaSourceType.MANUAL,
+        externalId: randomUUID(),
+        url: null,
+        title: input.title!,
+        fetchedAt: new Date(),
+      };
+    }
 
     try {
       const created = await this.prisma.$transaction(async (tx) => {
@@ -312,11 +346,17 @@ export class TitlesService {
           });
         }
         await assertActiveRoom(tx, groupId);
+        if (own && (await this.hasSameOwnTitle(tx, groupId, own))) {
+          throw titleAlreadyInGroup();
+        }
 
+        const mediaItemId = own
+          ? (await tx.mediaItem.create({ data: own, select: { id: true } })).id
+          : sharedItemId!;
         return tx.groupTitle.create({
           data: {
             groupId,
-            mediaItemId: mediaItem.id,
+            mediaItemId,
             addedById: userId,
             statuses: { create: { userId, status } },
           },
@@ -329,12 +369,35 @@ export class TitlesService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
-        throw new ConflictException({
-          code: TitleErrorCode.TITLE_ALREADY_IN_GROUP,
-          message: 'Ce titre est déjà dans la liste du groupe',
-        });
+        throw titleAlreadyInGroup();
       }
       throw error;
     }
   }
+
+  /**
+   * Un titre libre ou un simple lien n'a pas d'entrée partagée : le doublon se
+   * repère au même lien, ou au même titre (sans tenir compte de la casse)
+   * pour un titre libre. Appelé sous le verrou du groupe.
+   */
+  private async hasSameOwnTitle(
+    tx: Tx,
+    groupId: string,
+    own: Prisma.MediaItemCreateInput,
+  ): Promise<boolean> {
+    const mediaItem: Prisma.MediaItemWhereInput = own.url
+      ? { source: own.source, url: own.url }
+      : {
+          source: own.source,
+          title: { equals: own.title, mode: 'insensitive' },
+        };
+    return (await tx.groupTitle.count({ where: { groupId, mediaItem } })) > 0;
+  }
+}
+
+function titleAlreadyInGroup() {
+  return new ConflictException({
+    code: TitleErrorCode.TITLE_ALREADY_IN_GROUP,
+    message: 'Ce titre est déjà dans la liste du groupe',
+  });
 }

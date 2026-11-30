@@ -38,7 +38,7 @@ export type AccountErrorCode =
   (typeof AccountErrorCode)[keyof typeof AccountErrorCode];
 
 /** Version du format d'export, à incrémenter si sa forme change. */
-export const ACCOUNT_EXPORT_VERSION = 6;
+export const ACCOUNT_EXPORT_VERSION = 7;
 
 /**
  * Export des données (droit d'accès et portabilité, art. 15 et 20 du RGPD) :
@@ -124,7 +124,8 @@ export interface AccountExport {
     groupId: string;
     groupName: string | null;
     title: string;
-    url: string;
+    /** Null pour un titre libre. */
+    url: string | null;
     source: MediaSourceType;
     addedAt: string;
     watchedTogetherAt: string | null;
@@ -134,7 +135,7 @@ export interface AccountExport {
     groupId: string;
     groupName: string;
     title: string;
-    url: string;
+    url: string | null;
     status: Exclude<MemberStatus, 'PENDING'>;
     watchedAloneAt: string | null;
     updatedAt: string;
