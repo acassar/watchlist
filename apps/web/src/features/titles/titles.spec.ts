@@ -207,15 +207,15 @@ describe('ajout d’un titre par lien', () => {
   });
 
   it('explique pourquoi un lien est refusé', async () => {
-    const vimeo = 'https://vimeo.com/123';
-    stubClipboard(() => Promise.resolve(vimeo));
+    const odd = 'https://exemple.fr/x';
+    stubClipboard(() => Promise.resolve(odd));
     vi.stubGlobal(
       'fetch',
       fetchByUrl({
         '/api/auth/refresh': [session],
         '/api/groups': [[200, [nousDeux]]],
         '/api/groups/g1/titles': [[200, []]],
-        [resolveUrl(vimeo)]: [[400, { code: 'UNSUPPORTED_URL' }]],
+        [resolveUrl(odd)]: [[400, { code: 'UNSUPPORTED_URL' }]],
       }),
     );
     await mountApp();
@@ -224,9 +224,135 @@ describe('ajout d’un titre par lien', () => {
     await settle();
 
     expect(el('[data-test="add-error"]').textContent).toContain(
-      'Canapact lit les liens YouTube',
+      'Ce lien n’est pas pris en charge'.replace('’', "'"),
     );
     expect(document.querySelector('[data-test="preview"]')).toBeNull();
+  });
+
+  it('lien d’un site quelconque : titre de la page proposé et modifiable', async () => {
+    const page = 'https://www.allocine.fr/film/dune';
+    const media = {
+      source: 'LINK',
+      externalId: page,
+      url: page,
+      title: 'Dune - film 2021 - AlloCiné',
+      author: 'AlloCiné',
+      thumbnailUrl: 'https://img.allocine.fr/dune.jpg',
+      durationSec: null,
+    };
+    stubClipboard(() => Promise.resolve(page));
+    const added = titleOf({ ...rick, ...media, title: 'Dune' } as never);
+    const fetchMock = fetchByUrl({
+      '/api/auth/refresh': [session],
+      '/api/groups': [[200, [nousDeux]]],
+      '/api/groups/g1/titles': [
+        [200, []],
+        [201, added],
+        [200, [added]],
+      ],
+      [resolveUrl(page)]: [[200, media]],
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    await mountApp();
+    await openSheet();
+    el('[data-test="paste"]').click();
+    await settle();
+
+    expect(el('[data-test="preview"]').textContent).toContain('AlloCiné');
+    const title = el<HTMLInputElement>('[data-test="custom-title"] input');
+    expect(title.value).toBe('Dune - film 2021 - AlloCiné');
+
+    // Titre vidé : impossible d'ajouter.
+    title.value = '  ';
+    title.dispatchEvent(new Event('input'));
+    await settle();
+    expect(el<HTMLButtonElement>('[data-test="add-submit"]').disabled).toBe(
+      true,
+    );
+
+    title.value = 'Dune';
+    title.dispatchEvent(new Event('input'));
+    await settle();
+    el('[data-test="add-submit"]').click();
+    await settle();
+
+    expect(sentTo(fetchMock, '/api/groups/g1/titles')).toEqual({
+      url: page,
+      title: 'Dune',
+      status: 'OK_ALONE',
+    });
+  });
+
+  it('texte sans lien : titre libre, ajouté sans aperçu', async () => {
+    const free = titleOf({
+      ...rick,
+      source: 'MANUAL',
+      url: null,
+      title: 'Le Seigneur des anneaux',
+      author: null,
+      thumbnailUrl: null,
+      durationSec: null,
+    } as never);
+    const fetchMock = fetchByUrl({
+      '/api/auth/refresh': [session],
+      '/api/groups': [[200, [nousDeux]]],
+      '/api/groups/g1/titles': [
+        [200, []],
+        [201, free],
+        [200, [free]],
+      ],
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const wrapper = await mountApp();
+    await openSheet();
+
+    const input = el<HTMLInputElement>('[data-test="link"] input');
+    input.value = 'Le Seigneur des anneaux';
+    input.dispatchEvent(new Event('input'));
+    await settle();
+
+    expect(el('[data-test="preview"]').textContent).toContain('Titre libre');
+    expect(document.querySelector('[data-test="preview-btn"]')).toBeNull();
+    el('[data-test="status-TOGETHER"]').click();
+    await settle();
+    el('[data-test="add-submit"]').click();
+    await settle();
+
+    expect(sentTo(fetchMock, '/api/groups/g1/titles')).toEqual({
+      title: 'Le Seigneur des anneaux',
+      status: 'TOGETHER',
+    });
+    expect(
+      fetchMock.mock.calls.filter(([u]) => String(u).startsWith('/api/media')),
+    ).toHaveLength(0);
+    // Pas de lien : la ligne n'en affiche pas.
+    const row = wrapper.find('[data-test="title-row"]');
+    expect(row.text()).toContain('Le Seigneur des anneaux');
+    expect(row.find('a').exists()).toBe(false);
+  });
+
+  it('titre libre trop long : le dit, sans bouton d’ajout actif', async () => {
+    vi.stubGlobal(
+      'fetch',
+      fetchByUrl({
+        '/api/auth/refresh': [session],
+        '/api/groups': [[200, [nousDeux]]],
+        '/api/groups/g1/titles': [[200, []]],
+      }),
+    );
+    await mountApp();
+    await openSheet();
+    const input = el<HTMLInputElement>('[data-test="link"] input');
+    input.value = 'x'.repeat(201);
+    input.dispatchEvent(new Event('input'));
+    await settle();
+
+    expect(el('[data-test="add-error"]').textContent).toContain(
+      '200 caractères',
+    );
+    expect(el<HTMLButtonElement>('[data-test="add-submit"]').disabled).toBe(
+      true,
+    );
   });
 
   it('signale un titre déjà dans la liste', async () => {
@@ -273,7 +399,7 @@ describe('ajout d’un titre par lien', () => {
     );
   });
 
-  it('sans presse-papiers : saisie à la main, et rien n’est demandé sans lien', async () => {
+  it('sans presse-papiers : saisie à la main du lien', async () => {
     const fetchMock = fetchByUrl({
       '/api/auth/refresh': [session],
       '/api/groups': [[200, [nousDeux]]],
@@ -286,13 +412,8 @@ describe('ajout d’un titre par lien', () => {
     expect(document.querySelector('[data-test="paste"]')).toBeNull();
 
     const input = el<HTMLInputElement>('[data-test="link"] input');
-    input.value = 'bonjour';
-    input.dispatchEvent(new Event('input'));
-    await settle();
-    el('[data-test="preview-btn"]').click();
-    await settle();
-    expect(el('[data-test="add-error"]').textContent).toContain(
-      'Collez un lien YouTube',
+    expect(el('[data-test="add-hint"]').textContent).toContain(
+      'n’importe quel site'.replace('’', "'"),
     );
 
     input.value = LINK;

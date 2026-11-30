@@ -1,14 +1,22 @@
 import type { MediaInfo, MediaSourceType } from '@watchlist/shared';
 
 /**
- * Un service d'où viennent les titres (YouTube aujourd'hui, TMDB ou saisie
- * libre plus tard). Ajouter un service = une valeur dans MediaSourceType
- * (shared), une implémentation de cette interface, et l'enregistrer dans
- * MEDIA_SOURCES (media.module.ts). Le reste (cache, ajout aux groupes) ne
- * change pas.
+ * Un service d'où viennent les titres (YouTube, simple lien ; TMDB plus
+ * tard). Ajouter un service = une valeur dans MediaSourceType (shared), une
+ * implémentation de cette interface, et l'enregistrer dans MEDIA_SOURCES
+ * (media.module.ts), avant LinkSource qui prend tous les liens restants. Le
+ * reste (cache, ajout aux groupes) ne change pas.
  */
 export interface MediaSource {
   readonly type: MediaSourceType;
+
+  /**
+   * Vrai : les métadonnées viennent du service, sont les mêmes pour tous et
+   * vont dans le cache partagé `media_items` (rafraîchi par
+   * MediaRefreshService). Faux : chaque ajout crée sa propre entrée, dont le
+   * groupe peut choisir le titre, jamais rafraîchie.
+   */
+  readonly shared: boolean;
 
   /** Vrai si ce service sait lire cette URL. Aucun appel réseau. */
   canHandle(url: string): boolean;

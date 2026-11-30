@@ -6,7 +6,7 @@ import {
 } from '@watchlist/shared';
 import { mdiOpenInNew } from '@mdi/js';
 import { computed, ref } from 'vue';
-import { mediaTitle } from '../media';
+import { mediaTitle, openLabelKey } from '../media';
 import { statusAppearance, statusChoices } from '../status';
 import { swipeChoice, swipeHint } from '../swipe';
 import MediaThumb from './MediaThumb.vue';
@@ -88,7 +88,11 @@ function decide(choice: WatchStatus) {
       @pointercancel="onUp"
     >
       <div class="position-relative">
-        <MediaThumb :src="title.media.thumbnailUrl" width="100%" />
+        <MediaThumb
+          :src="title.media.thumbnailUrl"
+          :source="title.media.source"
+          width="100%"
+        />
         <div
           v-if="hint"
           class="hint text-title-medium"
@@ -117,6 +121,7 @@ function decide(choice: WatchStatus) {
       <div class="d-flex align-center justify-space-between mt-2">
         <MemberStatuses :title="title" :editable="false" />
         <v-btn
+          v-if="title.media.url"
           :href="title.media.url"
           target="_blank"
           rel="noopener noreferrer"
@@ -126,7 +131,7 @@ function decide(choice: WatchStatus) {
           class="text-none"
           @pointerdown.stop
         >
-          {{ $t('titles.watchOnYoutube') }}
+          {{ $t(openLabelKey(title.media).watch) }}
         </v-btn>
       </div>
     </v-card>

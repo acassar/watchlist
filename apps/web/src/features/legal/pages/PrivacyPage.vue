@@ -171,6 +171,17 @@ const CNIL_COMPLAINT = 'https://www.cnil.fr/fr/plaintes';
           </tr>
           <tr>
             <td>
+              Titres libres et liens vers d'autres sites : le titre saisi, le
+              lien, le nom du site et l'adresse de son image
+            </td>
+            <td>Afficher la liste</td>
+            <td>
+              Tant que le titre est dans la liste du groupe ; supprimés dans les
+              6 heures quand le groupe disparaît
+            </td>
+          </tr>
+          <tr>
+            <td>
               Journaux techniques du serveur : adresse IP, date, adresse
               demandée
             </td>
@@ -277,6 +288,26 @@ const CNIL_COMPLAINT = 'https://www.cnil.fr/fr/plaintes';
       <li>
         Les informations des vidéos sont rafraîchies ou supprimées au plus tard
         30 jours après leur obtention.
+      </li>
+    </ul>
+
+    <h2>Liens vers d'autres sites</h2>
+    <ul>
+      <li>
+        Quand vous collez un lien qui ne vient pas de YouTube, notre serveur
+        ouvre la page une fois pour y lire son titre, le nom du site et
+        l'adresse de son image (balises publiques « Open Graph »). La requête
+        part de notre serveur : le site ne voit ni votre adresse IP ni votre
+        identité.
+      </li>
+      <li>
+        L'image est affichée directement depuis le site d'origine, sans copie
+        chez nous ni adresse de la page Canapact. Votre navigateur la télécharge
+        donc chez ce site, qui voit alors votre adresse IP et votre navigateur.
+      </li>
+      <li>
+        Ouvrir le lien vous emmène sur ce site, où ses propres règles
+        s'appliquent. Un titre libre (sans lien) ne contacte aucun site.
       </li>
     </ul>
 

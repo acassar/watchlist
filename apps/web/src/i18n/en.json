@@ -14,8 +14,8 @@
     "pending": "Waiting for your say",
     "aloneHint": "Everyone said “go without me” or isn't interested: go for it.",
     "togetherHint": "Someone wants to watch it with you. We'll wait, promise.",
-    "aloneEmpty": "Nothing to watch solo for now. Tap “+” to add a video.",
-    "togetherEmpty": "Nothing to watch together for now. Tap “+” to add a video.",
+    "aloneEmpty": "Nothing to watch solo for now. Tap “+” to add a title.",
+    "togetherEmpty": "Nothing to watch together for now. Tap “+” to add a title.",
     "waiting": "Waiting for the others",
     "waitingHint": "You said “go without me”, but someone hasn't answered yet.",
     "pendingCount": "No title waiting for your say | 1 title waiting for your say | {n} titles waiting for your say",
@@ -117,7 +117,8 @@
     "groupNameTooLong": "50 characters max.",
     "invitationCode": "A code is 8 characters, letters and digits.",
     "mediaUrl": "Paste a link (it starts with https://).",
-    "dateInFuture": "This date is in the future."
+    "dateInFuture": "This date is in the future.",
+    "titleTooLong": "200 characters at most."
   },
   "errors": {
     "INVALID_CREDENTIALS": "Wrong email or password.",
@@ -136,7 +137,7 @@
     "CANNOT_REMOVE_SELF": "To leave, use “Leave the group”.",
     "NOT_FOUND": "Not found.",
     "UNKNOWN": "Oops, something went wrong. Try again in a moment.",
-    "UNSUPPORTED_URL": "This link isn't supported. For now, Canapact reads YouTube links.",
+    "UNSUPPORTED_URL": "This link isn't supported.",
     "MEDIA_NOT_FOUND": "Video not found: it may be private or deleted.",
     "MEDIA_UNAVAILABLE": "YouTube isn't answering. Try again in a moment.",
     "TITLE_ALREADY_IN_GROUP": "Already on the group's list!",
@@ -273,7 +274,7 @@
     "unavailable": "Video unavailable",
     "addButton": "Add a title",
     "added": "Added to “{name}”",
-    "empty": "Nothing here for now. Tap “+” to add a video.",
+    "empty": "Nothing here for now. Tap “+” to add a title.",
     "loadError": "Couldn't load the list. Check your connection.",
     "status": {
       "OK_ALONE": "Go without me",
@@ -290,13 +291,18 @@
       "title": "Add a title",
       "inGroup": "In “{name}”",
       "paste": "Paste the link",
-      "link": "YouTube link",
-      "placeholder": "https://youtu.be/…",
+      "link": "Link or title",
+      "placeholder": "https://… or “Dune”",
       "preview": "Preview",
-      "noLink": "Paste a YouTube link (it starts with https://).",
+      "noLink": "Paste a link or type a title.",
       "clipboardDenied": "Couldn't read the clipboard. Paste the link into the field.",
       "yourStatus": "And you?",
-      "submit": "Add"
+      "submit": "Add",
+      "hint": "A link from YouTube or any website, or just a title.",
+      "freeTitle": "Free title",
+      "titleLabel": "Title",
+      "titlePlaceholder": "What should it be called in the list?",
+      "titleMissing": "The page didn't give a title: type it in."
     },
     "open": "Open “{title}” on YouTube",
     "watchOnYoutube": "Watch on YouTube",
@@ -324,7 +330,9 @@
       "watchedAlone": "Seen! It leaves your lists.",
       "watchedTogether": "Watched together, well done! It leaves the group's lists.",
       "backInList": "It's back in the lists."
-    }
+    },
+    "openLink": "Open “{title}”",
+    "watchOnSite": "Open link"
   },
   "history": {
     "link": "Watched and set aside",
@@ -359,19 +367,19 @@
     "changeGroup": "Change",
     "loadError": "Couldn't load your groups. Check your connection.",
     "empty": {
-      "title": "No link in this share",
-      "body": "Share a video from the YouTube app, or paste its link.",
+      "title": "Nothing to add in this share",
+      "body": "Share a video or a link from any app, or paste it here.",
       "paste": "Paste a link"
     },
     "noGroup": {
       "title": "You need a group",
-      "body": "Create a group or join your other half's: the video is waiting, we'll add it right after."
+      "body": "Create a group or join your other half's: the title is waiting, we'll add it right after."
     },
     "done": {
       "title": "Added to “{name}”!",
-      "body": "We'll wait for you, promise. You can head back to YouTube.",
+      "body": "We'll wait for you, promise. You can head back to your app.",
       "openList": "See the list",
-      "another": "Add another video"
+      "another": "Add another title"
     }
   },
   "legal": {

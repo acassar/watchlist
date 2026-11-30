@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { formatDuration, type GroupTitle } from '@watchlist/shared';
 import { computed } from 'vue';
-import { mediaTitle } from '../media';
+import { mediaTitle, openLabelKey } from '../media';
 import MediaThumb from './MediaThumb.vue';
 import MemberStatuses from './MemberStatuses.vue';
 
@@ -29,14 +29,30 @@ const meta = computed(() =>
     :data-title="title.id"
   >
     <a
+      v-if="title.media.url"
       :href="title.media.url"
       target="_blank"
       rel="noopener noreferrer"
       class="thumb-link"
-      :aria-label="$t('titles.open', { title: mediaTitle(title.media, $t) })"
+      :aria-label="
+        $t(openLabelKey(title.media).open, {
+          title: mediaTitle(title.media, $t),
+        })
+      "
     >
-      <MediaThumb :src="title.media.thumbnailUrl" :width="112" />
+      <MediaThumb
+        :src="title.media.thumbnailUrl"
+        :source="title.media.source"
+        :width="112"
+      />
     </a>
+    <MediaThumb
+      v-else
+      :src="null"
+      :source="title.media.source"
+      :width="112"
+      class="thumb-link"
+    />
     <div class="d-flex flex-column flex-1-1 overflow-hidden ga-1">
       <span class="text-title-small title-text">{{
         mediaTitle(title.media, $t)

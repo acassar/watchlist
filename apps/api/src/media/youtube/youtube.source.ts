@@ -57,6 +57,7 @@ const clip = (value: string) => value.trim().slice(0, MAX_TEXT);
  */
 export class YouTubeSource implements MediaSource {
   readonly type = MediaSourceType.YOUTUBE;
+  readonly shared = true;
   private readonly logger = new Logger(YouTubeSource.name);
 
   constructor(

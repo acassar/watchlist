@@ -6,6 +6,11 @@ import {
   resetDatabase,
   type TestApp,
 } from './helpers.js';
+import {
+  PAGE_FETCHER,
+  type FetchedPage,
+  type PageFetcher,
+} from '../src/media/link/page-fetcher.js';
 import { MediaRefreshService } from '../src/media/media-refresh.service.js';
 import { mockYouTube } from './youtube-mock.js';
 
@@ -24,6 +29,8 @@ describe('Ajout de titres par lien YouTube (e2e)', () => {
   let sam: User;
   let groupId: string;
   let youtube: ReturnType<typeof mockYouTube>;
+  /** Pages web simulées (adresse → page) ; les autres ne répondent pas. */
+  let pages: Record<string, FetchedPage>;
 
   const http = () => request(t.app.getHttpServer());
 
@@ -71,6 +78,10 @@ describe('Ajout de titres par lien YouTube (e2e)', () => {
       },
       [CAT]: { title: 'Keyboard Cat', channel: 'Charlie', duration: 'PT54S' },
     });
+    pages = {};
+    vi.spyOn(t.app.get<PageFetcher>(PAGE_FETCHER), 'fetch').mockImplementation(
+      (url) => Promise.resolve(pages[url] ?? null),
+    );
     await resetDatabase(t.prisma);
     adrien = await createUser(t, 'Adrien');
     camille = await createUser(t, 'Camille');
@@ -81,6 +92,7 @@ describe('Ajout de titres par lien YouTube (e2e)', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   afterAll(async () => {
@@ -135,10 +147,39 @@ describe('Ajout de titres par lien YouTube (e2e)', () => {
       expect(res.body.title).toBe('Never Gonna Give You Up (4K)');
     });
 
-    it('refuse un lien d’un service non pris en charge', async () => {
-      const res = await resolve(adrien, 'https://vimeo.com/123').expect(400);
-      expect(res.body.code).toBe('UNSUPPORTED_URL');
+    it('lit le titre et l’image d’une page quelconque, sans rien enregistrer', async () => {
+      pages['https://vimeo.com/123'] = {
+        url: 'https://vimeo.com/123',
+        html: '<head><meta property="og:title" content="Un court &amp; joli"><meta property="og:site_name" content="Vimeo"><meta property="og:image" content="/img.jpg"></head>',
+      };
+      const res = await resolve(
+        adrien,
+        'vu ici https://vimeo.com/123?utm_source=x#top',
+      ).expect(200);
+
+      expect(res.body).toEqual({
+        source: 'LINK',
+        externalId: 'https://vimeo.com/123',
+        url: 'https://vimeo.com/123',
+        title: 'Un court & joli',
+        author: 'Vimeo',
+        thumbnailUrl: 'https://vimeo.com/img.jpg',
+        durationSec: null,
+      });
       expect(youtube.calls).toHaveLength(0);
+      expect(await t.prisma.mediaItem.count()).toBe(0);
+    });
+
+    it('page muette : titre vide à taper, nom du site', async () => {
+      const res = await resolve(adrien, 'https://www.example.org/film').expect(
+        200,
+      );
+      expect(res.body).toMatchObject({
+        source: 'LINK',
+        title: '',
+        author: 'example.org',
+        thumbnailUrl: null,
+      });
     });
 
     it('refuse un texte sans lien', async () => {
@@ -339,6 +380,135 @@ describe('Ajout de titres par lien YouTube (e2e)', () => {
       expect(await t.prisma.groupTitle.count()).toBe(0);
       expect(await t.prisma.memberStatus.count()).toBe(0);
       expect(await t.prisma.mediaItem.count()).toBe(1);
+    });
+  });
+
+  describe('titres libres et liens quelconques', () => {
+    it('ajoute un titre libre, sans lien', async () => {
+      const res = await add(adrien, groupId, {
+        title: '  Le Seigneur des   anneaux ',
+        status: 'TOGETHER',
+      }).expect(201);
+
+      expect(res.body.media).toMatchObject({
+        source: 'MANUAL',
+        url: null,
+        title: 'Le Seigneur des anneaux',
+        thumbnailUrl: null,
+        author: null,
+      });
+      expect(res.body.myStatus).toBe('TOGETHER');
+      const theirs = await list(camille, groupId).expect(200);
+      expect(theirs.body[0].media.title).toBe('Le Seigneur des anneaux');
+    });
+
+    it('refuse un titre libre en double, quelle que soit la casse', async () => {
+      await add(adrien, groupId, { title: 'Dune' }).expect(201);
+      const res = await add(camille, groupId, { title: 'dune' }).expect(409);
+      expect(res.body.code).toBe('TITLE_ALREADY_IN_GROUP');
+    });
+
+    it('compare le titre tel quel : % et _ ne sont pas des jokers', async () => {
+      await add(adrien, groupId, { title: 'Dune' }).expect(201);
+      await add(adrien, groupId, { title: 'D_ne' }).expect(201);
+      await add(adrien, groupId, { title: '%' }).expect(201);
+    });
+
+    it('refuse une demande sans lien ni titre, ou un titre trop long', async () => {
+      await add(adrien, groupId, {}).expect(400);
+      await add(adrien, groupId, { title: '   ' }).expect(400);
+      await add(adrien, groupId, { title: 'x'.repeat(201) }).expect(400);
+    });
+
+    it('ajoute un lien avec le titre corrigé, chaque groupe a le sien', async () => {
+      pages['https://vimeo.com/456'] = {
+        url: 'https://vimeo.com/456',
+        html: '<title>Vimeo - Un court</title>',
+      };
+      const res = await add(adrien, groupId, {
+        url: 'https://vimeo.com/456',
+        title: 'Un court',
+      }).expect(201);
+      expect(res.body.media).toMatchObject({
+        source: 'LINK',
+        url: 'https://vimeo.com/456',
+        title: 'Un court',
+        author: 'vimeo.com',
+      });
+
+      // Même lien, autre forme : doublon.
+      const again = await add(camille, groupId, {
+        url: 'https://vimeo.com/456#t=10',
+      }).expect(409);
+      expect(again.body.code).toBe('TITLE_ALREADY_IN_GROUP');
+
+      // Dans un autre groupe, titre de la page (pas celui d’Adrien).
+      const other = await createGroup(sam, 'Coloc');
+      const theirs = await add(sam, other, {
+        url: 'https://vimeo.com/456',
+      }).expect(201);
+      expect(theirs.body.media.title).toBe('Vimeo - Un court');
+    });
+
+    it('lien vers une page muette sans titre saisi : le nom du site', async () => {
+      const res = await add(adrien, groupId, {
+        url: 'https://example.org/x',
+      }).expect(201);
+      expect(res.body.media.title).toBe('example.org');
+    });
+
+    it('compte dans les 50 titres en cours', async () => {
+      await t.prisma.$transaction(
+        Array.from({ length: GROUP_MAX_ACTIVE_TITLES }, (_, i) =>
+          t.prisma.groupTitle.create({
+            data: {
+              group: { connect: { id: groupId } },
+              addedBy: { connect: { id: adrien.id } },
+              mediaItem: {
+                create: {
+                  source: 'MANUAL',
+                  externalId: `m${i}`,
+                  title: `Titre ${i}`,
+                  fetchedAt: new Date(),
+                },
+              },
+            },
+          }),
+        ),
+      );
+      const res = await add(adrien, groupId, { title: 'Un de trop' }).expect(
+        409,
+      );
+      expect(res.body.code).toBe('TOO_MANY_ACTIVE_TITLES');
+    });
+
+    it('efface leurs données quand le groupe disparaît, sans toucher à YouTube', async () => {
+      await add(adrien, groupId, { title: 'Dune' }).expect(201);
+      await add(adrien, groupId, { url: 'https://example.org/x' }).expect(201);
+      await add(adrien, groupId, { url: `https://youtu.be/${RICK}` }).expect(
+        201,
+      );
+      await t.prisma.group.delete({ where: { id: groupId } });
+
+      const report = await t.app.get(MediaRefreshService).refreshStale();
+      expect(report.deleted).toBe(2);
+      const left = await t.prisma.mediaItem.findMany();
+      expect(left.map((i) => i.source)).toEqual(['YOUTUBE']);
+    });
+
+    it('ne rafraîchit jamais un titre libre ou un lien', async () => {
+      await add(adrien, groupId, { title: 'Dune' }).expect(201);
+      await add(adrien, groupId, { url: 'https://example.org/x' }).expect(201);
+      await t.prisma.mediaItem.updateMany({
+        data: { fetchedAt: daysAgo(40) },
+      });
+      expect(await t.app.get(MediaRefreshService).refreshStale()).toEqual({
+        refreshed: 0,
+        gone: 0,
+        failed: 0,
+        deleted: 0,
+      });
+      expect(await t.prisma.mediaItem.count()).toBe(2);
     });
   });
 

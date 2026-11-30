@@ -5,6 +5,7 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { MediaSourceType } from '@watchlist/shared';
 import type { Env } from '../config.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { MediaNotFoundError } from './media-source.js';
@@ -78,21 +79,39 @@ export class MediaRefreshService
       deleted: 0,
     };
 
-    // Plus dans aucune liste : rien à garder.
+    // Titres libres et simples liens : une entrée par titre de groupe, créée
+    // dans la même transaction que lui. Plus dans aucune liste (groupe ou
+    // compte supprimé) : effacée tout de suite, ce sont des données saisies.
+    const own: MediaSourceType[] = [
+      MediaSourceType.MANUAL,
+      MediaSourceType.LINK,
+    ];
     report.deleted = (
       await this.prisma.mediaItem.deleteMany({
-        where: { fetchedAt: { lt: cutoff }, groupTitles: { none: {} } },
+        where: {
+          OR: [
+            { source: { in: own } },
+            // Cache partagé : plus dans aucune liste, rien à garder.
+            { fetchedAt: { lt: cutoff } },
+          ],
+          groupTitles: { none: {} },
+        },
       })
     ).count;
 
+    // Seul le cache partagé (YouTube) doit être rafraîchi.
     const stale = await this.prisma.mediaItem.findMany({
-      where: { fetchedAt: { lt: cutoff }, groupTitles: { some: {} } },
+      where: {
+        source: { notIn: own },
+        fetchedAt: { lt: cutoff },
+        groupTitles: { some: {} },
+      },
       orderBy: { fetchedAt: 'asc' },
       take: BATCH_SIZE,
     });
     for (const item of stale) {
       const source = this.registry.byType(item.source);
-      if (!source) {
+      if (!source?.shared || !item.url) {
         report.failed++;
         continue;
       }

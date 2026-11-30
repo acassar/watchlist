@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import { mdiContentPaste } from '@mdi/js';
 import {
+  findFirstUrl,
   formatDuration,
   GROUP_MAX_ACTIVE_TITLES,
+  MediaSourceType,
   mediaUrlSchema,
+  TITLE_MAX_LENGTH,
+  titleTextSchema,
   WatchStatus,
   type MediaInfo,
 } from '@watchlist/shared';
@@ -19,9 +23,11 @@ import MediaThumb from './MediaThumb.vue';
 import StatusPicker from './StatusPicker.vue';
 
 /**
- * Formulaire d'ajout d'un titre dans un groupe : lien (collé ou partagé),
- * aperçu, puis mon avis. Utilisé par le panneau « + » et par la page d'ajout
- * (partage Android, iOS). Un nouveau montage = un formulaire vierge.
+ * Formulaire d'ajout d'un titre dans un groupe : un lien (collé ou partagé)
+ * avec son aperçu, ou un simple titre tapé, puis mon avis. Pour un lien vers
+ * un site quelconque, le titre lu sur la page est proposé et modifiable.
+ * Utilisé par le panneau « + » et par la page d'ajout (partage Android,
+ * iOS). Un nouveau montage = un formulaire vierge.
  */
 const props = defineProps<{
   group: GroupSummary;
@@ -43,7 +49,41 @@ const activeCount = computed(
 const full = computed(() => activeCount.value >= GROUP_MAX_ACTIVE_TITLES);
 
 const link = ref(props.initialLink ?? '');
-const preview = ref<MediaInfo | null>(null);
+/** Aperçu d'un lien, lu par l'API. */
+const linkPreview = ref<MediaInfo | null>(null);
+/** Titre modifiable d'un simple lien (prérempli avec celui de la page). */
+const customTitle = ref('');
+/** Texte sans lien : c'est un titre libre, aperçu immédiat sans appel. */
+const freeTitle = computed(() => {
+  const text = link.value ?? '';
+  if (findFirstUrl(text)) return null;
+  const parsed = titleTextSchema.safeParse(text);
+  return parsed.success ? parsed.data : null;
+});
+const preview = computed<MediaInfo | null>(() =>
+  freeTitle.value
+    ? {
+        source: MediaSourceType.MANUAL,
+        externalId: '',
+        url: null,
+        title: freeTitle.value,
+        thumbnailUrl: null,
+        author: null,
+        durationSec: null,
+      }
+    : linkPreview.value,
+);
+const isLink = computed(() => preview.value?.source === MediaSourceType.LINK);
+const titleTooLong = computed(
+  () =>
+    (link.value ?? '').trim().length > TITLE_MAX_LENGTH &&
+    !findFirstUrl(link.value ?? ''),
+);
+const canSubmit = computed(
+  () =>
+    !!preview.value &&
+    (!isLink.value || titleTextSchema.safeParse(customTitle.value).success),
+);
 /** Celui qui ajoute donne son avis tout de suite ; « Sans moi, ok » présélectionné. */
 const status = ref<WatchStatus>(WatchStatus.OK_ALONE);
 const error = ref<string | null>(null);
@@ -57,36 +97,45 @@ let sequence = 0;
 
 const canReadClipboard =
   typeof navigator !== 'undefined' && !!navigator.clipboard?.readText;
-const meta = computed(() =>
-  preview.value
-    ? [
-        preview.value.author,
-        preview.value.durationSec !== null
-          ? formatDuration(preview.value.durationSec)
-          : null,
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    : '',
-);
+const meta = computed(() => {
+  if (!preview.value) return '';
+  if (preview.value.source === MediaSourceType.MANUAL) {
+    return t('titles.add.freeTitle');
+  }
+  return [
+    preview.value.author,
+    preview.value.durationSec !== null
+      ? formatDuration(preview.value.durationSec)
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+});
 
 async function resolve() {
+  // Un titre tapé n'a pas besoin d'aperçu : il est déjà affiché.
+  if (freeTitle.value) return;
   const parsed = mediaUrlSchema.safeParse(link.value);
   if (!parsed.success) {
-    preview.value = null;
-    error.value = t('titles.add.noLink');
+    linkPreview.value = null;
+    error.value = t(
+      titleTooLong.value ? 'validation.titleTooLong' : 'titles.add.noLink',
+    );
     return;
   }
   const url = parsed.data;
   if (url === requested) return;
   requested = url;
   const mine = ++sequence;
-  preview.value = null;
+  linkPreview.value = null;
   error.value = null;
   resolving.value = true;
   try {
     const media = await titlesApi.resolve(url);
-    if (mine === sequence) preview.value = media;
+    if (mine === sequence) {
+      linkPreview.value = media;
+      customTitle.value = media.title;
+    }
   } catch (e) {
     if (mine === sequence) {
       error.value = apiErrorMessage(e);
@@ -107,9 +156,11 @@ watch(link, (value) => {
   if (requested && (!parsed.success || parsed.data !== requested)) {
     requested = null;
     sequence++;
-    preview.value = null;
+    linkPreview.value = null;
     resolving.value = false;
   }
+  if (freeTitle.value) error.value = null;
+  else if (titleTooLong.value) error.value = t('validation.titleTooLong');
 });
 
 /** iOS n'a pas de partage vers une PWA : on lit le presse-papiers sur un appui. */
@@ -136,14 +187,19 @@ async function onPaste() {
 }
 
 async function submit() {
-  if (!preview.value) return;
+  const media = preview.value;
+  if (!media || !canSubmit.value) return;
   adding.value = true;
   error.value = null;
   try {
-    await titles.add(props.group.id, {
-      url: preview.value.url,
-      status: status.value,
-    });
+    await titles.add(
+      props.group.id,
+      media.source === MediaSourceType.MANUAL
+        ? { title: media.title, status: status.value }
+        : media.source === MediaSourceType.LINK
+          ? { url: media.url!, title: customTitle.value, status: status.value }
+          : { url: media.url!, status: status.value },
+    );
     emit('added', props.group.name);
   } catch (e) {
     error.value = apiErrorMessage(e);
@@ -188,8 +244,6 @@ async function submit() {
         :label="$t('titles.add.link')"
         :placeholder="$t('titles.add.placeholder')"
         variant="outlined"
-        type="url"
-        inputmode="url"
         autocomplete="off"
         hide-details
         clearable
@@ -198,7 +252,7 @@ async function submit() {
         @paste="onPaste"
         @keydown.enter.prevent="resolve"
       >
-        <template v-if="link && !preview" #append-inner>
+        <template v-if="link && !preview && !titleTooLong" #append-inner>
           <v-btn
             variant="text"
             size="small"
@@ -221,16 +275,43 @@ async function submit() {
         data-test="add-error"
       />
 
+      <p
+        v-if="!link && !preview"
+        class="text-body-small text-medium-emphasis mt-2"
+        data-test="add-hint"
+      >
+        {{ $t('titles.add.hint') }}
+      </p>
+
       <template v-if="preview">
         <div class="d-flex ga-3 mt-4 mb-5" data-test="preview">
-          <MediaThumb :src="preview.thumbnailUrl" :width="144" />
+          <MediaThumb
+            :src="preview.thumbnailUrl"
+            :source="preview.source"
+            :width="144"
+          />
           <div class="d-flex flex-column overflow-hidden">
-            <span class="text-title-medium preview-title">{{
+            <span v-if="!isLink" class="text-title-medium preview-title">{{
               preview.title
             }}</span>
             <span class="text-body-small text-medium-emphasis">{{ meta }}</span>
           </div>
         </div>
+
+        <v-text-field
+          v-if="isLink"
+          v-model="customTitle"
+          :label="$t('titles.add.titleLabel')"
+          :placeholder="$t('titles.add.titlePlaceholder')"
+          :hint="preview.title ? undefined : $t('titles.add.titleMissing')"
+          :persistent-hint="!preview.title"
+          :counter="TITLE_MAX_LENGTH"
+          :maxlength="TITLE_MAX_LENGTH"
+          variant="outlined"
+          autocomplete="off"
+          class="mb-3"
+          data-test="custom-title"
+        />
 
         <p class="text-title-small mb-2">{{ $t('titles.add.yourStatus') }}</p>
         <StatusPicker v-model="status" :label="$t('titles.add.yourStatus')" />
@@ -247,7 +328,7 @@ async function submit() {
         color="primary"
         variant="flat"
         rounded="pill"
-        :disabled="!preview"
+        :disabled="!canSubmit"
         :loading="adding"
         data-test="add-submit"
         @click="submit"

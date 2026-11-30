@@ -7,13 +7,16 @@ import {
 import type { TitleView } from './views.js';
 
 /**
- * Contrats de l'ajout de titres (étape 5). Le front ne sait rien des services
- * (YouTube, plus tard TMDB…) : il envoie une URL, l'API trouve la source qui
- * sait la lire (abstraction MediaSource).
+ * Contrats de l'ajout de titres. Le front ne sait rien des services (YouTube,
+ * plus tard TMDB…) : il envoie une URL, l'API trouve la source qui sait la
+ * lire (abstraction MediaSource). Un lien qu'aucune source ne connaît devient
+ * un simple lien (LINK), et un texte sans lien un titre libre (MANUAL).
  */
 
 /** Une URL plus longue n'est pas un lien de partage normal. */
 export const MEDIA_URL_MAX_LENGTH = 2048;
+/** Titre saisi ou corrigé à la main (titre libre, simple lien). */
+export const TITLE_MAX_LENGTH = 200;
 /** Garde-fou contre l'abus : une watchlist de couple n'en approche pas. */
 export const GROUP_MAX_TITLES = 2000;
 /**
@@ -57,13 +60,35 @@ export const mediaUrlSchema = z
 export const resolveMediaRequestSchema = z.object({ url: mediaUrlSchema });
 export type ResolveMediaRequest = z.input<typeof resolveMediaRequestSchema>;
 
-export const addTitleRequestSchema = z.object({
-  url: mediaUrlSchema,
-  /** Avis de la personne qui ajoute. « Sans moi, ok » par défaut. */
-  status: z
-    .enum(WatchStatus, { error: 'validation.invalid' })
-    .default(WatchStatus.OK_ALONE),
-});
+/** Titre saisi à la main : espaces superflus retirés, 1 à 200 caractères. */
+export const titleTextSchema = z
+  .string({ error: 'validation.required' })
+  .transform((value) => value.replace(/\s+/g, ' ').trim())
+  .pipe(
+    z
+      .string()
+      .min(1, { error: 'validation.required' })
+      .max(TITLE_MAX_LENGTH, { error: 'validation.titleTooLong' }),
+  );
+
+/**
+ * Ajout d'un titre : un lien (`url`), un titre libre (`title` seul), ou un
+ * lien avec un titre corrigé à la main (ignoré pour les services connus comme
+ * YouTube, qui donnent leur propre titre).
+ */
+export const addTitleRequestSchema = z
+  .object({
+    url: mediaUrlSchema.optional(),
+    title: titleTextSchema.optional(),
+    /** Avis de la personne qui ajoute. « Sans moi, ok » par défaut. */
+    status: z
+      .enum(WatchStatus, { error: 'validation.invalid' })
+      .default(WatchStatus.OK_ALONE),
+  })
+  .refine((body) => body.url !== undefined || body.title !== undefined, {
+    error: 'validation.required',
+    path: ['url'],
+  });
 export type AddTitleRequest = z.input<typeof addTitleRequestSchema>;
 
 /** Métadonnées d'un titre, quel que soit son service d'origine. */
@@ -71,12 +96,12 @@ export interface MediaInfo {
   source: MediaSourceType;
   /** Identifiant chez le service (ex. l'id de la vidéo YouTube). */
   externalId: string;
-  /** Lien canonique vers le titre. */
-  url: string;
+  /** Lien canonique vers le titre. Null pour un titre libre. */
+  url: string | null;
   title: string;
   /** Hotlink chez le service (pas de copie chez nous). */
   thumbnailUrl: string | null;
-  /** Chaîne YouTube, réalisateur… */
+  /** Chaîne YouTube, réalisateur, nom du site pour un simple lien… */
   author: string | null;
   /** Null si inconnue (pas de clé API, direct en cours…). */
   durationSec: number | null;

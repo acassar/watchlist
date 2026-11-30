@@ -3,7 +3,7 @@ import { resolveMediaRequestSchema, type MediaInfo } from '@watchlist/shared';
 import type { z } from 'zod';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { MediaThrottlerGuard } from './media-throttler.guard.js';
-import { MediaService, toMediaInfo } from './media.service.js';
+import { MediaService } from './media.service.js';
 
 type ResolveQuery = z.output<typeof resolveMediaRequestSchema>;
 
@@ -18,6 +18,6 @@ export class MediaController {
     @Query(new ZodValidationPipe(resolveMediaRequestSchema))
     query: ResolveQuery,
   ): Promise<MediaInfo> {
-    return toMediaInfo(await this.media.resolve(query.url));
+    return this.media.preview(query.url);
   }
 }

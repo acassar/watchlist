@@ -156,6 +156,17 @@ const CNIL_COMPLAINT = 'https://www.cnil.fr/fr/plaintes';
             </td>
           </tr>
           <tr>
+            <td>
+              Free titles and links to other websites: the title typed, the
+              link, the site name and the address of its image
+            </td>
+            <td>Display the list</td>
+            <td>
+              As long as the title is in the group's list; deleted within 6
+              hours once the group is gone
+            </td>
+          </tr>
+          <tr>
             <td>Server technical logs: IP address, date, requested address</td>
             <td>Security, limiting abuse, diagnosing outages</td>
             <td>
@@ -269,6 +280,26 @@ const CNIL_COMPLAINT = 'https://www.cnil.fr/fr/plaintes';
       <li>
         Video information is refreshed or deleted at the latest 30 days after
         being obtained.
+      </li>
+    </ul>
+
+    <h2>Links to other websites</h2>
+    <ul>
+      <li>
+        When you paste a link that isn't from YouTube, our server opens the page
+        once to read its title, the site name and the address of its image
+        (public "Open Graph" tags). The request comes from our server: the site
+        sees neither your IP address nor your identity.
+      </li>
+      <li>
+        The image is displayed directly from the original site, with no copy on
+        our side and without the address of the Canapact page. Your browser
+        therefore downloads it from that site, which then sees your IP address
+        and browser.
+      </li>
+      <li>
+        Opening the link takes you to that site, where its own rules apply. A
+        free title (with no link) contacts no website.
       </li>
     </ul>
 
