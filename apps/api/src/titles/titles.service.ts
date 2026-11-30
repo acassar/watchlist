@@ -385,13 +385,21 @@ export class TitlesService {
     groupId: string,
     own: Prisma.MediaItemCreateInput,
   ): Promise<boolean> {
-    const mediaItem: Prisma.MediaItemWhereInput = own.url
-      ? { source: own.source, url: own.url }
-      : {
-          source: own.source,
-          title: { equals: own.title, mode: 'insensitive' },
-        };
-    return (await tx.groupTitle.count({ where: { groupId, mediaItem } })) > 0;
+    if (own.url) {
+      const sameLink = await tx.groupTitle.count({
+        where: { groupId, mediaItem: { source: own.source, url: own.url } },
+      });
+      return sameLink > 0;
+    }
+    // Comparaison faite ici et non par Prisma : `mode: 'insensitive'` devient
+    // un ILIKE où « % » et « _ » saisis serviraient de jokers. Une liste
+    // compte au plus GROUP_MAX_TITLES titres.
+    const wanted = own.title.toLowerCase();
+    const titles = await tx.groupTitle.findMany({
+      where: { groupId, mediaItem: { source: own.source } },
+      select: { mediaItem: { select: { title: true } } },
+    });
+    return titles.some((t) => t.mediaItem.title.toLowerCase() === wanted);
   }
 }
 

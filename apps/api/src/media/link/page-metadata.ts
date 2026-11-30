@@ -56,7 +56,9 @@ function clean(value: string | undefined, max: number): string | null {
 function attributes(tag: string): Record<string, string> {
   const result: Record<string, string> = {};
   for (const match of tag.matchAll(
-    /([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g,
+    // Le nom commence à une limite : sinon un long mot sans « = » ferait
+    // repartir l'expression de chacune de ses lettres (temps quadratique).
+    /(?<![\w:-])([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g,
   )) {
     result[match[1].toLowerCase()] = match[2] ?? match[3] ?? match[4] ?? '';
   }
@@ -75,27 +77,72 @@ function absoluteHttpsUrl(value: string | null, base: string): string | null {
   }
 }
 
+/** `text` sans les blocs `open`…`close` ; un bloc jamais fermé coupe la suite. */
+function stripBlocks(text: string, open: string, close: string): string {
+  const lower = text.toLowerCase();
+  let result = '';
+  let from = 0;
+  for (;;) {
+    const start = lower.indexOf(open, from);
+    if (start === -1) return result + text.slice(from);
+    result += text.slice(from, start);
+    const end = lower.indexOf(close, start + open.length);
+    if (end === -1) return result;
+    from = end + close.length;
+  }
+}
+
+/** Balises `<meta …>` dans l'ordre. */
+function* metaTags(markup: string, lower: string): Generator<string> {
+  let from = 0;
+  for (;;) {
+    const start = lower.indexOf('<meta', from);
+    if (start === -1) return;
+    const end = lower.indexOf('>', start);
+    if (end === -1) return;
+    from = end + 1;
+    // <meta suivi d'une lettre : une autre balise (<metadata>…).
+    if (/[\w-]/.test(lower[start + 5] ?? '')) continue;
+    yield markup.slice(start, from);
+  }
+}
+
+function titleText(markup: string, lower: string): string | undefined {
+  const start = lower.indexOf('<title');
+  if (start === -1) return undefined;
+  const open = lower.indexOf('>', start);
+  if (open === -1) return undefined;
+  const end = lower.indexOf('</title', open);
+  return end === -1 ? undefined : markup.slice(open + 1, end);
+}
+
 /**
  * Lecture volontairement simple (pas de parseur HTML complet) : seules les
- * balises <meta> et <title> du <head> comptent.
+ * balises <meta> et <title> du <head> comptent. Tout est fait en un passage
+ * (indexOf), sans expression régulière qui pourrait repartir de chaque
+ * position : une page piégée (des milliers de « <!-- » jamais fermés)
+ * bloquerait sinon le serveur pendant des dizaines de secondes.
  */
 export function parsePageMetadata(html: string, pageUrl: string): PageMetadata {
   const headEnd = html.search(/<\/head\s*>|<body[\s>]/i);
   const head = headEnd === -1 ? html : html.slice(0, headEnd);
   // Les scripts et commentaires peuvent contenir de fausses balises.
-  const markup = head
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<script\b[\s\S]*?<\/script\s*>/gi, '');
+  const markup = stripBlocks(
+    stripBlocks(head, '<!--', '-->'),
+    '<script',
+    '</script',
+  );
+  const lower = markup.toLowerCase();
 
   const meta = new Map<string, string>();
-  for (const [tag] of markup.matchAll(/<meta\b[^>]*>/gi)) {
+  for (const tag of metaTags(markup, lower)) {
     const attrs = attributes(tag);
     const key = (attrs.property ?? attrs.name ?? '').toLowerCase();
     if (key && attrs.content !== undefined && !meta.has(key)) {
       meta.set(key, attrs.content);
     }
   }
-  const titleTag = markup.match(/<title\b[^>]*>([\s\S]*?)<\/title\s*>/i)?.[1];
+  const titleTag = titleText(markup, lower);
 
   return {
     title: clean(

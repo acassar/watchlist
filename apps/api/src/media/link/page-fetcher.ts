@@ -136,37 +136,49 @@ function decode(body: Buffer, contentType: string | undefined): string {
   }
 }
 
-/** Corps décompressé, coupé à MAX_BYTES (le début de la page suffit). */
-function readBody(response: IncomingMessage): Promise<Buffer> {
+/**
+ * Corps décompressé, coupé à MAX_BYTES (le début de la page suffit). Se termine
+ * toujours : fin normale, page tronquée, mal compressée ou coupée par le délai
+ * (la réponse est alors détruite sans que le décompresseur le sache : on
+ * écoute donc aussi la réponse elle-même).
+ */
+export function readBody(response: IncomingMessage): Promise<Buffer> {
   const encoding = String(response.headers['content-encoding'] ?? '')
     .trim()
     .toLowerCase();
-  const stream =
+  const decoder =
     encoding === 'gzip' || encoding === 'x-gzip'
-      ? response.pipe(zlib.createGunzip())
+      ? zlib.createGunzip()
       : encoding === 'deflate'
-        ? response.pipe(zlib.createInflate())
+        ? zlib.createInflate()
         : encoding === 'br'
-          ? response.pipe(zlib.createBrotliDecompress())
-          : response;
+          ? zlib.createBrotliDecompress()
+          : null;
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
-    const done = () => {
+    let settled = false;
+    // Page tronquée ou mal compressée : on garde ce qui a été lu.
+    const finish = (error?: unknown) => {
+      if (settled) return;
+      settled = true;
       response.destroy();
-      resolve(Buffer.concat(chunks).subarray(0, MAX_BYTES));
+      decoder?.destroy();
+      if (error && !chunks.length) reject(error);
+      else resolve(Buffer.concat(chunks).subarray(0, MAX_BYTES));
     };
+    const stream = decoder ? response.pipe(decoder) : response;
     stream.on('data', (chunk: Buffer) => {
       chunks.push(chunk);
       size += chunk.length;
-      if (size >= MAX_BYTES) {
-        stream.removeAllListeners('data');
-        done();
-      }
+      if (size >= MAX_BYTES) finish();
     });
-    stream.on('end', done);
-    // Page tronquée ou mal compressée : on garde ce qui a été lu.
-    stream.on('error', (error) => (chunks.length ? done() : reject(error)));
+    stream.on('end', () => finish());
+    stream.on('error', finish);
+    if (decoder) response.on('error', finish);
+    response.on('close', () => {
+      if (!response.complete) finish(new Error('Réponse interrompue'));
+    });
   });
 }
 

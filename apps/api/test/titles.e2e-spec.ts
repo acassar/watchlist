@@ -408,6 +408,12 @@ describe('Ajout de titres par lien YouTube (e2e)', () => {
       expect(res.body.code).toBe('TITLE_ALREADY_IN_GROUP');
     });
 
+    it('compare le titre tel quel : % et _ ne sont pas des jokers', async () => {
+      await add(adrien, groupId, { title: 'Dune' }).expect(201);
+      await add(adrien, groupId, { title: 'D_ne' }).expect(201);
+      await add(adrien, groupId, { title: '%' }).expect(201);
+    });
+
     it('refuse une demande sans lien ni titre, ou un titre trop long', async () => {
       await add(adrien, groupId, {}).expect(400);
       await add(adrien, groupId, { title: '   ' }).expect(400);
