@@ -386,6 +386,66 @@ describe('vues, avis et suivi « vu »', () => {
     await vi.waitFor(() => el('[data-test="history-empty"]'));
   });
 
+  it('historique : filtre « Pas pour moi » et changement d’avis', async () => {
+    const watched = {
+      ...together,
+      watchedTogetherAt: '2026-11-21T21:00:00.000Z',
+      view: 'ARCHIVED' as const,
+    };
+    const notForMe = titleOf(media(6), {
+      id: 'n1',
+      mine: 'NOT_INTERESTED',
+      view: 'HIDDEN',
+    });
+    const fetchMock = fetchByUrl({
+      '/api/auth/refresh': [session],
+      '/api/groups': [[200, [nousDeux]]],
+      [`${LIST}/history`]: [
+        [200, [watched, notForMe]],
+        [200, [watched]],
+      ],
+      [LIST]: [
+        [200, [together]],
+        [200, [together, alone]],
+      ],
+      [`${LIST}/n1/status`]: [[200, { ...notForMe, myStatus: 'OK_ALONE' }]],
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { router } = await mountApp('/alone');
+
+    el('[data-test="history-header-link"]').click();
+    await settle();
+    expect(router.currentRoute.value.name).toBe('history');
+    await vi.waitFor(() =>
+      expect(ids('[data-test="history"]')).toEqual(['e1', 'n1']),
+    );
+
+    el('[data-test="history-filter-not-interested"]').click();
+    await settle();
+    expect(router.currentRoute.value.query.filter).toBe('not-interested');
+    expect(ids('[data-test="history"]')).toEqual(['n1']);
+    el('[data-test="not-interested-hint"]');
+
+    el('[data-test="history-filter-watched"]').click();
+    await settle();
+    expect(ids('[data-test="history"]')).toEqual(['e1']);
+
+    await router.push('/history?filter=not-interested');
+    await settle();
+    el('[data-title="n1"] [data-test="title-actions"]').click();
+    await settle();
+    el('[data-test="action-edit"]').click();
+    await settle();
+    el('[data-test="sheet-OK_ALONE"]').click();
+    await settle();
+
+    expect(calls(fetchMock, `${LIST}/n1/status`)).toHaveLength(1);
+    await vi.waitFor(() => el('[data-test="history-empty"]'));
+    expect(el('[data-test="history-empty"]').textContent).toContain(
+      'Aucun titre écarté',
+    );
+  });
+
   it('le tuto se relance depuis le menu du compte', async () => {
     localStorage.setItem('canapact.swipeTutorialSeen', '1');
     vi.stubGlobal(

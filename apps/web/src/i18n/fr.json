@@ -341,7 +341,15 @@
     "alone": "Vu seul le {date}",
     "archived": "Tout le monde l'a vu ou a passé son tour",
     "notInterested": "Pas pour moi",
-    "empty": "Rien pour l'instant. Les titres vus ou écartés arriveront ici."
+    "empty": "Rien pour l'instant. Les titres vus ou écartés arriveront ici.",
+    "filters": {
+      "all": "Tout",
+      "watched": "Vus",
+      "notInterested": "Pas pour moi"
+    },
+    "notInterestedHint": "Changé d'avis ? Touchez votre pastille ou le menu ⋮ pour remettre le titre dans vos listes.",
+    "emptyWatched": "Aucun titre vu pour l'instant.",
+    "emptyNotInterested": "Aucun titre écarté. Ceux que vous marquez « Pas pour moi » arriveront ici."
   },
   "tutorial": {
     "title": "Donnez votre avis d'un geste",
