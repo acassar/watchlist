@@ -1,13 +1,20 @@
 <script setup lang="ts">
 import { mdiArrowLeft } from '@mdi/js';
 import type { GroupTitle } from '@watchlist/shared';
-import { watch } from 'vue';
+import { computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute, useRouter } from 'vue-router';
 import { useGroupsStore } from '@/features/groups/store';
 import NoticeSnackbar from '@/features/titles/components/NoticeSnackbar.vue';
 import StatusSheet from '@/features/titles/components/StatusSheet.vue';
 import TitleActions from '@/features/titles/components/TitleActions.vue';
 import TitleRow from '@/features/titles/components/TitleRow.vue';
+import {
+  HistoryFilter,
+  filterHistory,
+  isNotForMe,
+  parseHistoryFilter,
+} from '@/features/titles/history';
 import { useTitlesStore } from '@/features/titles/store';
 import { useTitleActions } from '@/features/titles/useTitleActions';
 
@@ -16,6 +23,26 @@ const groups = useGroupsStore();
 const titles = useTitlesStore();
 const { notice, editing, watchedAlone, watchedTogether, setStatus } =
   useTitleActions();
+const route = useRoute();
+const router = useRouter();
+
+/** Filtre dans l'URL : un lien peut ouvrir directement « Pas pour moi ». */
+const filter = computed<HistoryFilter>({
+  get: () => parseHistoryFilter(route.query.filter),
+  set: (value) =>
+    router.replace({
+      query: value === HistoryFilter.ALL ? {} : { filter: value },
+    }),
+});
+const filters = [
+  { value: HistoryFilter.ALL, label: 'history.filters.all' },
+  { value: HistoryFilter.WATCHED, label: 'history.filters.watched' },
+  {
+    value: HistoryFilter.NOT_INTERESTED,
+    label: 'history.filters.notInterested',
+  },
+] as const;
+const shown = computed(() => filterHistory(titles.history, filter.value));
 
 watch(
   () => groups.activeGroup?.id,
@@ -40,8 +67,8 @@ function reason(title: GroupTitle): string {
       date: d(new Date(title.myWatchedAloneAt), 'short'),
     });
   }
-  if (title.view === 'ARCHIVED') return t('history.archived');
-  return t('history.notInterested');
+  if (isNotForMe(title)) return t('history.notInterested');
+  return t('history.archived');
 }
 </script>
 
@@ -59,15 +86,41 @@ function reason(title: GroupTitle): string {
       </h1>
     </div>
 
+    <v-chip-group
+      v-model="filter"
+      mandatory
+      selected-class="text-primary"
+      class="mb-2"
+      data-test="history-filters"
+    >
+      <v-chip
+        v-for="f in filters"
+        :key="f.value"
+        :value="f.value"
+        filter
+        variant="outlined"
+        :data-test="`history-filter-${f.value}`"
+      >
+        {{ $t(f.label) }}
+      </v-chip>
+    </v-chip-group>
+    <p
+      v-if="filter === HistoryFilter.NOT_INTERESTED && shown.length"
+      class="text-body-small text-medium-emphasis mb-2"
+      data-test="not-interested-hint"
+    >
+      {{ $t('history.notInterestedHint') }}
+    </p>
+
     <v-alert
       v-if="titles.historyStatus === 'error'"
       type="error"
       variant="tonal"
       :text="$t('titles.loadError')"
     />
-    <div v-else-if="titles.history.length" data-test="history">
+    <div v-else-if="shown.length" data-test="history">
       <TitleRow
-        v-for="title in titles.history"
+        v-for="title in shown"
         :key="title.id"
         :title="title"
         @edit="editing = $event"
@@ -93,7 +146,15 @@ function reason(title: GroupTitle): string {
       class="text-medium-emphasis"
       data-test="history-empty"
     >
-      {{ $t('history.empty') }}
+      {{
+        $t(
+          filter === HistoryFilter.NOT_INTERESTED
+            ? 'history.emptyNotInterested'
+            : filter === HistoryFilter.WATCHED
+              ? 'history.emptyWatched'
+              : 'history.empty',
+        )
+      }}
     </p>
 
     <StatusSheet v-model="editing" @pick="setStatus" />

@@ -102,6 +102,17 @@ function decide(title: GroupTitle, status: WatchStatus) {
           v-if="groups.activeGroup"
           :count="groups.activeGroup.activeTitleCount"
         />
+        <v-btn
+          v-if="groups.activeGroup"
+          :to="{ name: 'history' }"
+          :icon="mdiHistory"
+          :aria-label="$t('history.link')"
+          :title="$t('history.link')"
+          variant="text"
+          size="small"
+          class="flex-shrink-0"
+          data-test="history-header-link"
+        />
       </div>
 
       <v-alert

@@ -341,7 +341,15 @@
     "alone": "Watched solo on {date}",
     "archived": "Everyone has seen it or passed",
     "notInterested": "Not for me",
-    "empty": "Nothing yet. Titles you've watched or set aside will show up here."
+    "empty": "Nothing yet. Titles you've watched or set aside will show up here.",
+    "filters": {
+      "all": "All",
+      "watched": "Watched",
+      "notInterested": "Not for me"
+    },
+    "notInterestedHint": "Changed your mind? Tap your badge or the ⋮ menu to put the title back in your lists.",
+    "emptyWatched": "Nothing watched yet.",
+    "emptyNotInterested": "Nothing set aside. Titles you mark “Not for me” will show up here."
   },
   "tutorial": {
     "title": "Have your say with a swipe",
