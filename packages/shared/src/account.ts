@@ -38,7 +38,7 @@ export type AccountErrorCode =
   (typeof AccountErrorCode)[keyof typeof AccountErrorCode];
 
 /** Version du format d'export, à incrémenter si sa forme change. */
-export const ACCOUNT_EXPORT_VERSION = 7;
+export const ACCOUNT_EXPORT_VERSION = 8;
 
 /**
  * Export des données (droit d'accès et portabilité, art. 15 et 20 du RGPD) :
@@ -100,6 +100,11 @@ export interface AccountExport {
   }[];
   /** Dates des changements d'adresse des 30 derniers jours (limite). */
   emailChanges: { changedAt: string }[];
+  /**
+   * Appareils abonnés aux notifications push : adresse fournie par le service
+   * push du navigateur (Google, Mozilla, Apple, Microsoft).
+   */
+  pushSubscriptions: { endpoint: string; createdAt: string }[];
   groups: {
     id: string;
     name: string;

@@ -29,6 +29,8 @@ import PageHeader from '@/features/groups/components/PageHeader.vue';
 import { forgetUser } from '@/features/groups/storage';
 import DonateCard from '@/features/about/components/DonateCard.vue';
 import LanguagePicker from '@/features/locale/LanguagePicker.vue';
+import PushSettings from '@/features/push/PushSettings.vue';
+import { dropLocalPush } from '@/features/push/push';
 import { currentLocale } from '@/features/locale/locale';
 import { accountApi, downloadJson } from '../api';
 import ChangeEmailDialog from '../components/ChangeEmailDialog.vue';
@@ -115,6 +117,7 @@ async function deleteAccount() {
     );
     // Le serveur a effacé le cookie de session : on oublie aussi tout côté appareil.
     forgetUser(user.id);
+    void dropLocalPush().catch(() => undefined);
     auth.clearSession();
     await router.replace(
       wasGuest
@@ -225,6 +228,8 @@ async function deleteAccount() {
       {{ $t('settings.languageHint') }}
     </p>
     <LanguagePicker class="mb-8" />
+
+    <PushSettings class="mb-8" />
 
     <h2 class="text-title-small text-medium-emphasis mb-2">
       {{ $t('settings.data') }}

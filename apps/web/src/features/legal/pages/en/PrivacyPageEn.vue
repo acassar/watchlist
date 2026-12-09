@@ -146,6 +146,24 @@ const CNIL_COMPLAINT = 'https://www.cnil.fr/fr/plaintes';
           </tr>
           <tr>
             <td>
+              Notifications (optional, device by device): the subscription
+              address provided by your browser’s notification service and its
+              encryption keys; for each group, the number of titles added since
+              the last notification, who added them and when the last
+              notification was sent
+            </td>
+            <td>
+              Let you know when other members add titles, without sending more
+              than one notification per hour
+            </td>
+            <td>
+              Until you turn them off in the settings, sign out on that device,
+              leave the group or delete your account, or your browser’s service
+              tells us the subscription no longer exists
+            </td>
+          </tr>
+          <tr>
+            <td>
               Public video information (title, channel, duration, thumbnail
               address)
             </td>
@@ -232,6 +250,14 @@ const CNIL_COMPLAINT = 'https://www.cnil.fr/fr/plaintes';
         <a :href="GOOGLE_PERMISSIONS" target="_blank" rel="noopener"
           >Google account settings</a
         >.
+      </li>
+      <li>
+        <strong>Your browser’s notification service</strong>, if you turn on
+        notifications: Google (Chrome, Android), Mozilla (Firefox), Apple
+        (Safari) or Microsoft (Edge). It delivers our notifications to your
+        device. Their content (group name, the first name of who added, title)
+        is encrypted for your device: this service cannot read it, it only sees
+        that a notification is going to your browser.
       </li>
       <li><strong>YouTube (Google)</strong>: see the next section.</li>
     </ul>
@@ -323,7 +349,12 @@ const CNIL_COMPLAINT = 'https://www.cnil.fr/fr/plaintes';
         put off (3 days) or the ticket to move your guest list into an existing
         account (25 minutes);
       </li>
-      <li>the installed app’s cache (interface only, no personal data).</li>
+      <li>the installed app’s cache (interface only, no personal data);</li>
+      <li>
+        if you turn on notifications: the permission given to the browser, its
+        subscription and the account that turned them on, cleared when you turn
+        them off or sign out.
+      </li>
     </ul>
     <p>
       Fonts are served by Canapact itself: no calls to Google Fonts. Signing out

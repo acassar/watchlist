@@ -19,6 +19,7 @@ import { groupNotFound } from '../groups/group-member.guard.js';
 import { lockGroup, type Tx } from '../groups/groups.service.js';
 import { MediaService, toMediaInfo } from '../media/media.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { queueTitleNotifications } from '../push/push-digest.js';
 import { assertActiveRoom, assertActiveWithinLimit } from './active-titles.js';
 
 const titleInclude = {
@@ -353,7 +354,7 @@ export class TitlesService {
         const mediaItemId = own
           ? (await tx.mediaItem.create({ data: own, select: { id: true } })).id
           : sharedItemId!;
-        return tx.groupTitle.create({
+        const title = await tx.groupTitle.create({
           data: {
             groupId,
             mediaItemId,
@@ -362,6 +363,13 @@ export class TitlesService {
           },
           select: { id: true },
         });
+        await queueTitleNotifications(tx, {
+          groupId,
+          authorId: userId,
+          count: 1,
+          lastTitleId: title.id,
+        });
+        return title;
       });
       return await this.get(groupId, userId, created.id);
     } catch (error) {

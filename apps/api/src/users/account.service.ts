@@ -53,6 +53,7 @@ export class AccountService {
         refreshTokens: { orderBy: { createdAt: 'asc' } },
         emailTokens: { orderBy: { createdAt: 'asc' } },
         emailChanges: { orderBy: { changedAt: 'asc' } },
+        pushSubscriptions: { orderBy: { createdAt: 'asc' } },
         memberships: {
           include: {
             playlist: true,
@@ -128,6 +129,10 @@ export class AccountService {
       })),
       emailChanges: user.emailChanges.map((c) => ({
         changedAt: iso(c.changedAt),
+      })),
+      pushSubscriptions: user.pushSubscriptions.map((s) => ({
+        endpoint: s.endpoint,
+        createdAt: iso(s.createdAt),
       })),
       groups: user.memberships.map((m) => ({
         id: m.group.id,

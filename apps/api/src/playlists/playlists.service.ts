@@ -29,6 +29,7 @@ import {
   youTubeThumbnailUrl,
   youTubeWatchUrl,
 } from '../media/youtube/youtube-url.js';
+import { queueTitleNotifications } from '../push/push-digest.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { countActiveTitles } from '../titles/active-titles.js';
 import {
@@ -351,7 +352,7 @@ export class PlaylistsService {
           })
         ).map((m) => m.userId),
       );
-      const { count } = await tx.groupTitle.createMany({
+      const created = await tx.groupTitle.createManyAndReturn({
         data: accepted.slice(0, slots).map(({ candidate, mediaItemId }, i) => ({
           groupId,
           mediaItemId,
@@ -360,8 +361,28 @@ export class PlaylistsService {
           addedAt: new Date(now.getTime() - i),
         })),
         skipDuplicates: true,
+        select: { id: true, addedById: true, addedAt: true },
       });
-      return count;
+      // Une annonce par membre dont la playlist a apporté des vidéos : les
+      // autres membres sont prévenus, lui non.
+      const byAuthor = new Map<string | null, typeof created>();
+      for (const title of created) {
+        byAuthor.set(title.addedById, [
+          ...(byAuthor.get(title.addedById) ?? []),
+          title,
+        ]);
+      }
+      for (const [authorId, titles] of byAuthor) {
+        // La plus récente (en tête de liste) est nommée si elle est seule.
+        const newest = titles.reduce((a, b) => (b.addedAt > a.addedAt ? b : a));
+        await queueTitleNotifications(tx, {
+          groupId,
+          authorId,
+          count: titles.length,
+          lastTitleId: newest.id,
+        });
+      }
+      return created.length;
     });
 
     const waiting = candidates.length - cursor + (accepted.length - added);

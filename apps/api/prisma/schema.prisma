@@ -42,6 +42,7 @@ model User {
   addedTitles        GroupTitle[]
   statuses           MemberStatus[]
   emailChanges       EmailChange[]
+  pushSubscriptions  PushSubscription[]
 
   @@index([lastActiveAt])
   @@map("users")
@@ -166,9 +167,10 @@ model GroupMember {
   /// Un membre ne contraint que les titres ajoutés après son arrivée (étape 6).
   joinedAt DateTime  @default(now()) @map("joined_at") @db.Timestamptz(3)
 
-  group    Group          @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  playlist GroupPlaylist?
+  group      Group          @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  playlist   GroupPlaylist?
+  pushDigest PushDigest?
 
   @@id([groupId, userId])
   @@index([userId])
@@ -331,4 +333,51 @@ model YouTubeGroupDailyUnits {
 
   @@id([day, groupId])
   @@map("youtube_group_daily_units")
+}
+
+/// Abonnement Web Push d'un appareil (un navigateur), donné par la personne
+/// dans les réglages. Supprimé quand elle les coupe, se déconnecte de cet
+/// appareil, ou quand le service push répond que l'abonnement n'existe plus.
+model PushSubscription {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  /// Adresse chez le service push du navigateur (FCM, Mozilla, Apple…).
+  endpoint  String   @unique
+  /// Clés de chiffrement du contenu fournies par le navigateur.
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Dernière fois que l'appareil l'a confirmé (ouverture de l'app).
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscriptions")
+}
+
+/// Titres ajoutés par les autres membres, pas encore annoncés à ce membre.
+/// En base (et non en mémoire) pour survivre aux redémarrages : la
+/// notification part à `dueAt`, 5 minutes après le dernier ajout, et au plus
+/// tôt 1 heure après la précédente (`lastSentAt`). Aucune ligne pour un
+/// membre sans appareil abonné.
+model PushDigest {
+  groupId        String    @map("group_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  /// Titres ajoutés depuis la dernière notification.
+  pendingCount   Int       @default(0) @map("pending_count")
+  /// Auteur des ajouts s'il n'y en a qu'un (null : inconnu ou plusieurs).
+  authorId       String?   @map("author_id") @db.Uuid
+  severalAuthors Boolean   @default(false) @map("several_authors")
+  /// Dernier titre ajouté, nommé dans la notification s'il est seul.
+  lastTitleId    String?   @map("last_title_id") @db.Uuid
+  /// Null : rien à envoyer.
+  dueAt          DateTime? @map("due_at") @db.Timestamptz(3)
+  lastSentAt     DateTime? @map("last_sent_at") @db.Timestamptz(3)
+
+  member GroupMember @relation(fields: [groupId, userId], references: [groupId, userId], onDelete: Cascade)
+
+  @@id([groupId, userId])
+  @@index([dueAt])
+  @@map("push_digests")
 }

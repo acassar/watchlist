@@ -48,7 +48,7 @@ export const operations = {
 } as const;
 
 /** Date de dernière mise à jour des textes, affichée en tête de page. */
-export const LEGAL_UPDATED_AT = '2026-11-30';
+export const LEGAL_UPDATED_AT = '2026-12-09';
 
 export function isTodo(value: string): boolean {
   return value.startsWith(TODO);
