@@ -164,14 +164,19 @@ export class PushService
   /**
    * Envoie les notifications arrivées à échéance. Chaque ligne est d'abord
    * remise à zéro (et `lastSentAt` posé) dans une transaction : deux passages
-   * simultanés ne prennent jamais la même.
+   * simultanés ne prennent jamais la même. Les valeurs annoncées sont celles
+   * lues sous verrou (FOR UPDATE suit un ajout validé entre-temps), pas une
+   * seconde lecture de la table qui pourrait dater d'avant cet ajout et le
+   * faire disparaître de la notification.
    */
   async sendDue(now = new Date()): Promise<PushReport> {
     const report: PushReport = { digests: 0, sent: 0, gone: 0, failed: 0 };
     for (;;) {
       const claimed = await this.prisma.$queryRaw<ClaimedDigest[]>`
         WITH due AS (
-          SELECT group_id, user_id FROM push_digests
+          SELECT group_id, user_id, pending_count, author_id,
+            several_authors, last_title_id
+          FROM push_digests
           WHERE due_at <= ${now}
           ORDER BY due_at
           LIMIT ${BATCH_SIZE}
@@ -180,11 +185,10 @@ export class PushService
         UPDATE push_digests d SET
           pending_count = 0, author_id = NULL, several_authors = false,
           last_title_id = NULL, due_at = NULL, last_sent_at = ${now}
-        FROM due, push_digests old
+        FROM due
         WHERE d.group_id = due.group_id AND d.user_id = due.user_id
-          AND old.group_id = d.group_id AND old.user_id = d.user_id
-        RETURNING old.group_id, old.user_id, old.pending_count, old.author_id,
-          old.several_authors, old.last_title_id`;
+        RETURNING due.group_id, due.user_id, due.pending_count, due.author_id,
+          due.several_authors, due.last_title_id`;
       for (const digest of claimed) await this.deliver(digest, report);
       report.digests += claimed.length;
       if (claimed.length < BATCH_SIZE) return report;

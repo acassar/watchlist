@@ -19,7 +19,6 @@ self.addEventListener('push', (event) => {
       renotify: !!data.tag,
       icon: '/pwa-192x192.png',
       badge: '/pwa-192x192.png',
-      lang: 'fr',
       data: { url: data.url || '/' },
     }),
   );
