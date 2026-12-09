@@ -9,6 +9,7 @@ import { MediaModule } from './media/media.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { TitlesModule } from './titles/titles.module.js';
 import { PlaylistsModule } from './playlists/playlists.module.js';
+import { PushModule } from './push/push.module.js';
 import { UsersModule } from './users/users.module.js';
 
 @Module({
@@ -22,6 +23,7 @@ import { UsersModule } from './users/users.module.js';
     MediaModule,
     TitlesModule,
     PlaylistsModule,
+    PushModule,
     HealthModule,
   ],
 })

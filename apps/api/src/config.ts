@@ -82,10 +82,38 @@ export const envSchema = z
      * confirmés. Désactivée dans les tests e2e (appelée à la main).
      */
     RETENTION_PURGE_ENABLED: booleanFromEnv.default(true),
+    /**
+     * Clés VAPID des notifications push (les deux ou aucune : sans elles, le
+     * réglage des notifications est masqué). Générer une fois pour toutes :
+     * `npx web-push generate-vapid-keys`. Changer de clés désabonne tous les
+     * appareils.
+     */
+    VAPID_PUBLIC_KEY: z.string().min(1).optional(),
+    VAPID_PRIVATE_KEY: z.string().min(1).optional(),
+    /**
+     * Contact donné aux services push (Google, Mozilla, Apple) en cas de
+     * problème : `mailto:` ou `https:`. Par défaut, l'adresse d'expédition.
+     */
+    VAPID_SUBJECT: z
+      .string()
+      .regex(/^(mailto:|https:)/)
+      .optional(),
+    /** `webpush` (réel) ou `memory` (tests : notifications gardées en mémoire). */
+    PUSH_TRANSPORT: z.enum(['webpush', 'memory']).default('webpush'),
+    /**
+     * Envoi des notifications arrivées à échéance (toutes les 30 s).
+     * Désactivé dans les tests e2e (appelé à la main).
+     */
+    PUSH_WORKER_ENABLED: booleanFromEnv.default(true),
   })
   .refine((env) => env.MAIL_TRANSPORT !== 'brevo' || !!env.BREVO_API_KEY, {
     message: 'BREVO_API_KEY est obligatoire quand MAIL_TRANSPORT=brevo',
     path: ['BREVO_API_KEY'],
+  })
+  .refine((env) => !!env.VAPID_PUBLIC_KEY === !!env.VAPID_PRIVATE_KEY, {
+    message:
+      'VAPID_PUBLIC_KEY et VAPID_PRIVATE_KEY vont ensemble : renseignez les deux ou aucune',
+    path: ['VAPID_PRIVATE_KEY'],
   })
   .refine((env) => !!env.GOOGLE_CLIENT_ID === !!env.GOOGLE_CLIENT_SECRET, {
     message:

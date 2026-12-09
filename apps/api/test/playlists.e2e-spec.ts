@@ -155,6 +155,30 @@ describe('Synchro des playlists YouTube (e2e)', () => {
     expect(videoCalls).toHaveLength(1);
   });
 
+  it('annonce les vidéos importées aux autres membres (notifications)', async () => {
+    for (const user of [adrien, camille]) {
+      await http()
+        .post('/api/push/subscriptions')
+        .set(user.auth)
+        .send({
+          endpoint: `https://fcm.googleapis.com/fcm/send/${user.id}`,
+          keys: { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) },
+        })
+        .expect(204);
+    }
+    await link(adrien, playlistUrl(MINE)).expect(200);
+
+    const digests = await t.prisma.pushDigest.findMany();
+    expect(digests).toEqual([
+      expect.objectContaining({
+        userId: camille.id,
+        pendingCount: 2,
+        authorId: adrien.id,
+        severalAuthors: false,
+      }),
+    ]);
+  });
+
   it('sans import : seules les vidéos ajoutées ensuite arrivent', async () => {
     const res = await link(adrien, playlistUrl(MINE), false).expect(200);
     expect(res.body).toMatchObject({ added: 0 });

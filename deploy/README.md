@@ -118,6 +118,10 @@ Expéditeur : `bonjour@canapact.fr`. Domaine `canapact.fr` authentifié en enreg
 - Connexion Google : ajouter l'URI de redirection `https://canapact.fr/api/auth/google/callback` au client OAuth, puis `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` dans `.env`.
 - Durée des vidéos : `YOUTUBE_API_KEY` dans `.env`.
 
+### 6 bis. Notifications push (facultatif)
+
+Générer une paire de clés VAPID une seule fois (en changer désabonne tous les appareils), par exemple `npx web-push generate-vapid-keys` sur n'importe quel poste, puis renseigner `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` et `VAPID_SUBJECT=mailto:contact@canapact.fr` dans `.env`. Sans ces clés, le réglage « Notifications » est masqué.
+
 Après une modification de `.env` : `cd /srv/canapact && docker compose up -d`.
 
 ### 7. Sauvegardes et journaux

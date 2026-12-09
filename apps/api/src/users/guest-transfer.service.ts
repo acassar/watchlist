@@ -18,6 +18,7 @@ import {
 import { GuestTransferTicketService } from '../auth/guest-transfer-ticket.service.js';
 import { groupNotFound } from '../groups/group-member.guard.js';
 import { lockGroup } from '../groups/groups.service.js';
+import { queueTitleNotifications } from '../push/push-digest.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import {
@@ -155,10 +156,11 @@ export class GuestTransferService {
       ).map((t) => t.mediaItemId),
     );
     let imported = 0;
+    let lastTitleId: string | null = null;
     for (const title of chosen) {
       if (existing.has(title.mediaItemId)) continue;
       const status = title.statuses[0];
-      await tx.groupTitle.create({
+      const created = await tx.groupTitle.create({
         data: {
           groupId,
           mediaItemId: title.mediaItemId,
@@ -175,7 +177,17 @@ export class GuestTransferService {
         },
       });
       existing.add(title.mediaItemId);
+      lastTitleId = created.id;
       imported++;
+    }
+    if (lastTitleId) {
+      // Pour les autres membres, ce sont des ajouts comme les autres.
+      await queueTitleNotifications(tx, {
+        groupId,
+        authorId: userId,
+        count: imported,
+        lastTitleId,
+      });
     }
     // Mêmes limites qu'un ajout : sinon tout est annulé.
     await assertActiveWithinLimit(tx, groupId);

@@ -157,7 +157,9 @@
     "ACCOUNT_REQUIRED": "Créez votre compte pour ça : c'est gratuit, et votre liste vous suit.",
     "NOT_A_GUEST": "Votre compte a déjà une adresse.",
     "TRANSFER_INVALID": "Ce lien vers votre liste d'invité a expiré (30 minutes) ou elle a déjà été traitée. Elle sera supprimée après 30 jours sans visite.",
-    "TRANSFER_GROUP_REQUIRED": "Choisissez le groupe où verser les titres."
+    "TRANSFER_GROUP_REQUIRED": "Choisissez le groupe où verser les titres.",
+    "PUSH_DISABLED": "Les notifications ne sont pas disponibles pour le moment.",
+    "PUSH_ENDPOINT_NOT_ALLOWED": "Ce navigateur utilise un service de notifications que Canapact ne connaît pas."
   },
   "common": {
     "back": "Retour",
@@ -554,5 +556,13 @@
     "drop": "Ne rien garder",
     "alreadyThere": "Déjà dans ce groupe",
     "tooMany": "Place libre dans ce groupe : {room} (maximum {max} titres en cours). Décochez-en {n}."
+  },
+  "push": {
+    "title": "Notifications",
+    "hint": "Sur cet appareil, un petit mot {minutes} minutes après qu'un membre a ajouté des titres (les ajouts suivants regroupés), et pas plus d'une fois par {hours} heure.",
+    "toggle": "Me prévenir des nouveaux titres",
+    "denied": "Les notifications sont bloquées pour Canapact : autorisez-les dans les réglages du navigateur, puis revenez ici.",
+    "iosInstall": "Sur iPhone et iPad, ajoutez d'abord Canapact à l'écran d'accueil (Partager, puis « Sur l'écran d'accueil »), puis ouvrez-le depuis son icône.",
+    "unavailable": "Les notifications ne sont pas disponibles pour le moment."
   }
 }

@@ -67,6 +67,8 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
         runtimeCaching: [],
+        // Notifications push : réception et toucher (public/push-sw.js).
+        importScripts: ['push-sw.js'],
       },
     }),
   ],

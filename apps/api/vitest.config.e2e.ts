@@ -24,6 +24,11 @@ export default defineConfig({
       // Lancé à la main dans les tests (voir titles.e2e-spec).
       MEDIA_REFRESH_ENABLED: 'false',
       RETENTION_PURGE_ENABLED: 'false',
+      // Clés factices : les notifications restent en mémoire (lancées à la main).
+      VAPID_PUBLIC_KEY: 'e2e-vapid-public-key',
+      VAPID_PRIVATE_KEY: 'e2e-vapid-private-key',
+      PUSH_TRANSPORT: 'memory',
+      PUSH_WORKER_ENABLED: 'false',
     },
   },
 });

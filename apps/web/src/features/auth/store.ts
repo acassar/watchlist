@@ -9,6 +9,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { ApiRequestError, setAuthHooks } from '@/api/http';
 import { applyLocale, currentLocale } from '@/features/locale/locale';
+import { forgetPushDevice } from '@/features/push/push';
 import { authApi } from './api';
 
 /** Verrou partagé entre onglets : un seul refresh à la fois, sinon la rotation croirait à un vol. */
@@ -113,6 +114,8 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function logout() {
     try {
+      // Avant de fermer la session : le désabonnement passe par l'API.
+      await forgetPushDevice();
       await authApi.logout();
     } finally {
       clearSession();

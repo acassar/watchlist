@@ -160,6 +160,25 @@ const CNIL_COMPLAINT = 'https://www.cnil.fr/fr/plaintes';
           </tr>
           <tr>
             <td>
+              Notifications (facultatives, appareil par appareil) : l'adresse
+              d'abonnement fournie par le service de notifications de votre
+              navigateur et ses clés de chiffrement ; pour chaque groupe, le
+              nombre de titres ajoutés depuis la dernière notification, qui les
+              a ajoutés et l'heure de la dernière notification
+            </td>
+            <td>
+              Vous prévenir quand d'autres membres ajoutent des titres, sans
+              envoyer plus d'une notification par heure
+            </td>
+            <td>
+              Jusqu'à ce que vous les coupiez dans les réglages, vous
+              déconnectiez de l'appareil, quittiez le groupe ou supprimiez votre
+              compte, ou que le service de votre navigateur nous dise que
+              l'abonnement n'existe plus
+            </td>
+          </tr>
+          <tr>
+            <td>
               Informations publiques des vidéos (titre, chaîne, durée, adresse
               de la miniature)
             </td>
@@ -235,6 +254,14 @@ const CNIL_COMPLAINT = 'https://www.cnil.fr/fr/plaintes';
         <a :href="GOOGLE_PERMISSIONS" target="_blank" rel="noopener"
           >paramètres de votre compte Google</a
         >.
+      </li>
+      <li>
+        <strong>Service de notifications de votre navigateur</strong>, si vous
+        activez les notifications : Google (Chrome, Android), Mozilla (Firefox),
+        Apple (Safari) ou Microsoft (Edge). Il transmet nos notifications à
+        votre appareil. Leur contenu (nom du groupe, prénom de qui a ajouté,
+        titre) est chiffré pour votre appareil : ce service ne peut pas le lire,
+        il voit seulement qu'une notification part vers votre navigateur.
       </li>
       <li><strong>YouTube (Google)</strong> : voir la section suivante.</li>
     </ul>
@@ -333,7 +360,12 @@ const CNIL_COMPLAINT = 'https://www.cnil.fr/fr/plaintes';
       </li>
       <li>
         le cache de l'app installée (interface seulement, aucune donnée
-        personnelle).
+        personnelle) ;
+      </li>
+      <li>
+        si vous activez les notifications : l'autorisation donnée au navigateur,
+        son abonnement et le compte qui l'a activé, effacés quand vous les
+        coupez ou vous déconnectez.
       </li>
     </ul>
     <p>

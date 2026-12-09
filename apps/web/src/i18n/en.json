@@ -157,7 +157,9 @@
     "ACCOUNT_REQUIRED": "Create your account for that: it's free, and your list comes with you.",
     "NOT_A_GUEST": "Your account already has an email address.",
     "TRANSFER_INVALID": "This link to your guest list has expired (30 minutes) or it has already been handled. It will be deleted after 30 days without a visit.",
-    "TRANSFER_GROUP_REQUIRED": "Choose the group to add the titles to."
+    "TRANSFER_GROUP_REQUIRED": "Choose the group to add the titles to.",
+    "PUSH_DISABLED": "Notifications are not available right now.",
+    "PUSH_ENDPOINT_NOT_ALLOWED": "This browser uses a notification service Canapact doesn't know."
   },
   "common": {
     "back": "Back",
@@ -554,5 +556,13 @@
     "drop": "Keep nothing",
     "alreadyThere": "Already in this group",
     "tooMany": "Room left in this group: {room} (up to {max} titles in progress). Untick {n}."
+  },
+  "push": {
+    "title": "Notifications",
+    "hint": "On this device, a short note {minutes} minutes after a member adds titles (later additions bundled together), and no more than once per {hours} hour.",
+    "toggle": "Tell me about new titles",
+    "denied": "Notifications are blocked for Canapact: allow them in your browser settings, then come back here.",
+    "iosInstall": "On iPhone and iPad, first add Canapact to your Home Screen (Share, then “Add to Home Screen”), then open it from its icon.",
+    "unavailable": "Notifications are not available right now."
   }
 }

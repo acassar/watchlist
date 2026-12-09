@@ -21,6 +21,7 @@ import { pendingInvite, pendingShare } from '@/features/groups/storage';
 import { useGroupsStore } from '@/features/groups/store';
 import { guestTransfer } from '@/features/guest/storage';
 import { usePlaylistsStore } from '@/features/playlists/store';
+import { syncPush } from '@/features/push/push';
 import AddTitleSheet from '@/features/titles/components/AddTitleSheet.vue';
 import { useTitlesStore } from '@/features/titles/store';
 import { swipeTutorial } from '@/features/titles/tutorial';
@@ -55,6 +56,7 @@ watch(
     titles.reset();
     playlists.reset();
     if (userId) groups.load().catch(() => undefined);
+    if (userId) syncPush(userId).catch(() => undefined);
   },
   { immediate: true },
 );
